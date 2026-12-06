@@ -1,30 +1,23 @@
 import { httpClient } from './services/httpClient.js';
+import { conectarTiempoReal, desconectarTiempoReal } from './services/stompClient.js';
+import { icons, showToast, showModal, closeModal } from './ui.js';
+import { loadResumenView } from './views/resumenView.js';
+import { loadProductosView } from './views/productosView.js';
+import { loadUsuariosView } from './views/usuariosView.js';
+import { loadMeseroMesasView, loadPedidosAbiertosView, loadCobroView, recargarVistaMesero } from './views/meseroView.js';
+import { loadPreparadorView, getAreaPreparador } from './views/preparadorView.js';
 
 let currentUser = null;
+let notificaciones = 0;
 const views = { login: document.getElementById('view-login'), app: document.getElementById('view-app') };
-const modalRoot = document.getElementById('modal-root');
 
 function showView(viewName) {
   Object.values(views).forEach(v => v.hidden = true);
   if (views[viewName]) views[viewName].hidden = false;
 }
 
-function showToast(message, type = 'info') {
-  const container = document.getElementById('toast-container') || document.createElement('div');
-  if (!container.id) {
-    container.id = 'toast-container';
-    container.className = 'toast-container';
-    document.body.appendChild(container);
-  }
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  toast.innerHTML = `<span>${message}</span>`;
-  container.appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3500);
-}
-
 async function init() {
-  try { currentUser = await httpClient.get('/api/auth/me'); enterApp(); } 
+  try { currentUser = await httpClient.get('/api/auth/me'); enterApp(); }
   catch (e) { showView('login'); }
 }
 
@@ -52,30 +45,31 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
   }
 });
 
+function salir() {
+  desconectarTiempoReal();
+  currentUser = null;
+  closeModal();
+  showView('login');
+}
+
 document.getElementById('btn-logout').addEventListener('click', async () => {
-  try { await httpClient.post('/api/auth/logout'); } catch(e){}
-  currentUser = null; showView('login');
+  try { await httpClient.post('/api/auth/logout'); } catch (e) {}
+  salir();
 });
 
 document.getElementById('sidebar-home').addEventListener('click', () => {
   if (currentUser && currentUser.rol) enterApp();
 });
 
-window.addEventListener('session-expired', () => { currentUser = null; showView('login'); });
+window.addEventListener('session-expired', salir);
 
-const icons = {
-  list: `<svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>`,
-  grid: `<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"/></svg>`,
-  book: `<svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>`,
-  users: `<svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
-  cash: `<svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>`,
-  chart: `<svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>`,
-  add: `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`,
-  trendUp: `<svg viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>`,
-  edit: `<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`,
-  delete: `<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
-  addBox: `<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>`
-};
+window.addEventListener('navegar', (e) => {
+  abrirVista(e.detail);
+});
+
+function itemMenu(vista, icono, color, nombre) {
+  return `<div class="nav-item" data-view="${vista}">${icono.replace('<svg', '<svg class="' + color + '"')} ${nombre}</div>`;
+}
 
 function buildSidebar(rol) {
   const nav = document.getElementById('nav-menu');
@@ -83,34 +77,85 @@ function buildSidebar(rol) {
   if (rol === 'ADMINISTRADOR') {
     html = `
       <div class="nav-category">Operaciones del Salón</div>
-      <div class="nav-item" data-view="dashboard">${icons.list.replace('<svg', '<svg class="icon-cyan"')} Control de Pedidos</div>
-      <div class="nav-item" data-view="mesas">${icons.grid.replace('<svg', '<svg class="icon-pink"')} Mapa de Mesas</div>
+      ${itemMenu('resumen', icons.chart, 'icon-purple', 'Resumen General')}
+      ${itemMenu('mesas', icons.grid, 'icon-pink', 'Mapa de Mesas')}
       <div class="nav-category">Gestión de Catálogo</div>
-      <div class="nav-item" data-view="productos">${icons.book.replace('<svg', '<svg class="icon-orange"')} Carta y Productos</div>
+      ${itemMenu('productos', icons.book, 'icon-orange', 'Carta y Productos')}
       <div class="nav-category">Administración</div>
-      <div class="nav-item" data-view="usuarios">${icons.users.replace('<svg', '<svg class="icon-green"')} Directorio de Personal</div>
-      <div class="nav-category">Análisis Comercial</div>
-      <div class="nav-item" data-view="caja">${icons.cash.replace('<svg', '<svg class="icon-yellow"')} Historial de Caja</div>
-      <div class="nav-item" data-view="stats">${icons.chart.replace('<svg', '<svg class="icon-purple"')} Estadísticas del Local</div>
+      ${itemMenu('usuarios', icons.users, 'icon-green', 'Directorio de Personal')}
     `;
   } else if (rol === 'MESERO') {
     html = `
       <div class="nav-category">Atención al Cliente</div>
-      <div class="nav-item" data-view="mesas">${icons.grid.replace('<svg', '<svg class="icon-pink"')} Mesas y Comandas</div>
-      <div class="nav-item" data-view="dashboard">${icons.list.replace('<svg', '<svg class="icon-cyan"')} Mis Pedidos Abiertos</div>
+      ${itemMenu('mesero-mesas', icons.grid, 'icon-pink', 'Mesas y Comandas')}
+      ${itemMenu('mesero-pedidos', icons.list, 'icon-cyan', 'Mis Pedidos Abiertos')}
       <div class="nav-category">Facturación</div>
-      <div class="nav-item" data-view="caja">${icons.cash.replace('<svg', '<svg class="icon-yellow"')} Registrar Cobro</div>
+      ${itemMenu('mesero-cobro', icons.cash, 'icon-yellow', 'Registrar Cobro')}
+    `;
+  } else if (rol === 'PREPARADOR') {
+    html = `
+      <div class="nav-category">Comandas por Preparar</div>
+      ${itemMenu('cocina', icons.fire, 'icon-orange', 'Cocina')}
+      ${itemMenu('barra', icons.glass, 'icon-cyan', 'Barra')}
     `;
   }
   nav.innerHTML = html;
-  nav.querySelectorAll('.nav-item').forEach(item => {
-    item.addEventListener('click', (e) => {
-      nav.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-      e.currentTarget.classList.add('active');
-      const view = e.currentTarget.getAttribute('data-view');
-      if (view === 'mesas') loadMesasView();
-      else loadAdminDashboard();
+  const items = nav.querySelectorAll('.nav-item');
+  for (const item of items) {
+    item.addEventListener('click', () => {
+      abrirVista(item.getAttribute('data-view'));
     });
+  }
+}
+
+function marcarMenu(vista) {
+  const items = document.querySelectorAll('#nav-menu .nav-item');
+  for (const item of items) {
+    if (item.getAttribute('data-view') === vista) item.classList.add('active');
+    else item.classList.remove('active');
+  }
+}
+
+function abrirVista(vista) {
+  marcarMenu(vista);
+  if (vista === 'resumen') loadResumenView();
+  else if (vista === 'mesas') loadMesasView();
+  else if (vista === 'productos') loadProductosView();
+  else if (vista === 'usuarios') loadUsuariosView();
+  else if (vista === 'mesero-mesas') loadMeseroMesasView();
+  else if (vista === 'mesero-pedidos') loadPedidosAbiertosView();
+  else if (vista === 'mesero-cobro') loadCobroView();
+  else if (vista === 'cocina') { conectarPreparador('cocina'); loadPreparadorView('cocina'); }
+  else if (vista === 'barra') { conectarPreparador('barra'); loadPreparadorView('barra'); }
+}
+
+function sumarNotificacion() {
+  notificaciones++;
+  const badge = document.querySelector('.icon-btn .badge');
+  if (badge) badge.textContent = notificaciones;
+}
+
+document.querySelector('.icon-btn').addEventListener('click', () => {
+  notificaciones = 0;
+  const badge = document.querySelector('.icon-btn .badge');
+  if (badge) badge.textContent = '';
+});
+
+function conectarMesero() {
+  conectarTiempoReal(['/topic/meseros'], (destino, pedido) => {
+    if (pedido.estado === 'LISTO') {
+      showToast(`Pedido #${pedido.id} de la Mesa ${pedido.numeroMesa} está listo`, 'success');
+      sumarNotificacion();
+    }
+    recargarVistaMesero();
+  });
+}
+
+function conectarPreparador(area) {
+  conectarTiempoReal(['/topic/' + area], (destino, pedido) => {
+    showToast(`Nueva comanda #${pedido.id} · Mesa ${pedido.numeroMesa}`, 'info');
+    sumarNotificacion();
+    if (getAreaPreparador() === area) loadPreparadorView(area);
   });
 }
 
@@ -122,28 +167,14 @@ function enterApp() {
   document.getElementById('current-date').textContent = new Date().toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   showView('app');
   buildSidebar(currentUser.rol);
-  if (currentUser.rol === 'ADMINISTRADOR') loadAdminDashboard();
-  else if (currentUser.rol === 'MESERO') loadMesasView();
-}
-
-function loadAdminDashboard() {
-  document.getElementById('page-title').textContent = 'Resumen Operativo';
-  document.getElementById('content-area').innerHTML = `
-    <div class="quick-actions">
-      <button class="btn-action" onclick="loadMesasView()">${icons.grid} Abrir Mesa</button>
-      <button class="btn-action">${icons.list} Nueva Comanda</button>
-      <button class="btn-action">${icons.cash} Cobrar Mesa</button>
-    </div>
-    <div class="stats-grid">
-      <div class="stat-card"><div class="stat-label">Ingresos del Día</div><div class="stat-value">S/ 3,450</div><div class="stat-sub">${icons.trendUp} +15% vs ayer</div></div>
-      <div class="stat-card"><div class="stat-label">Ocupación de Salón</div><div class="stat-value">75%</div><div class="stat-sub" style="color: var(--text-muted)">18 de 24 mesas</div></div>
-    </div>
-    <h2 class="section-title">Actividad Reciente</h2>
-    <table class="data-table">
-      <thead><tr><th>N° Pedido</th><th>Mesa</th><th>Total</th><th>Estado</th></tr></thead>
-      <tbody><tr><td>#0045</td><td>Mesa 12</td><td>S/ 120.50</td><td><span class="status-badge completado">Pagado</span></td></tr></tbody>
-    </table>
-  `;
+  if (currentUser.rol === 'ADMINISTRADOR') {
+    abrirVista('resumen');
+  } else if (currentUser.rol === 'MESERO') {
+    conectarMesero();
+    abrirVista('mesero-mesas');
+  } else if (currentUser.rol === 'PREPARADOR') {
+    abrirVista('cocina');
+  }
 }
 
 async function loadMesasView() {
@@ -228,33 +259,6 @@ async function loadMesasView() {
     content.innerHTML = `<div class="empty-state" style="color: var(--danger)">Error de conexión.</div>`;
   }
 }
-
-function showModal(title, contentHTML, confirmText, onConfirm, isDanger = false) {
-  modalRoot.innerHTML = `
-    <div class="modal-overlay active" id="modal-overlay">
-      <div class="modal-box">
-        <h3 class="modal-title">${title}</h3>
-        <div class="modal-body">${contentHTML}</div>
-        <div class="modal-footer">
-          <button class="btn-modal cancel" onclick="closeModal()">Cancelar</button>
-          <button class="btn-modal ${isDanger ? 'danger' : 'confirm'}" id="modal-confirm-btn">${confirmText}</button>
-        </div>
-      </div>
-    </div>
-  `;
-  document.getElementById('modal-confirm-btn').addEventListener('click', onConfirm);
-  document.getElementById('modal-overlay').addEventListener('click', (e) => {
-    if (e.target.id === 'modal-overlay') closeModal();
-  });
-}
-
-window.closeModal = function() {
-  const overlay = document.getElementById('modal-overlay');
-  if (overlay) {
-    overlay.classList.remove('active');
-    setTimeout(() => { modalRoot.innerHTML = ''; }, 300);
-  }
-};
 
 window.openZonaModal = function(id = null, nombreActual = '') {
   const isEdit = id !== null;
