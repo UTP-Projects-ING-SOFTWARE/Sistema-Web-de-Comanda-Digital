@@ -208,3 +208,56 @@
 .animate-fade { animation: fadeIn 0.6s ease-out forwards; }
 @media (max-width: 900px) { .content-area { padding: 2rem; } .topbar { padding: 0 2rem; } }
 @media (max-width: 600px) { .sidebar { display: none; } .topbar { flex-direction: column; height: auto; padding: 1rem; gap: 1rem; align-items: flex-start; } .content-area { padding: 1rem; } .stats-grid { grid-template-columns: 1fr; } .quick-actions { flex-direction: column; } .mesas-grid { grid-template-columns: 1fr; } .category-header { flex-wrap: wrap; } }
+
+/* =========================================
+   TOOLTIPS GLOBALES (ADN del Sistema)
+   ========================================= */
+[data-tooltip] { position: relative; }
+[data-tooltip]::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 150%;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background-color: #130D1C;
+  color: var(--text-main);
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  border: 1px solid rgba(230, 215, 240, 0.2);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.8), 0 0 10px rgba(194, 24, 91, 0.1);
+  z-index: 1000;
+  pointer-events: none;
+  letter-spacing: 0.5px;
+}
+[data-tooltip]::after {
+  content: '';
+  position: absolute;
+  bottom: 150%;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  border-width: 6px;
+  border-style: solid;
+  border-color: rgba(230, 215, 240, 0.2) transparent transparent transparent;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  z-index: 1000;
+  pointer-events: none;
+}
+[data-tooltip]:hover::before,
+[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+/* Para tooltips en la parte superior de la pantalla */
+.tooltip-bottom[data-tooltip]::before, .tooltip-bottom[data-tooltip]::after { bottom: auto; top: 150%; }
+.tooltip-bottom[data-tooltip]::before { transform: translateX(-50%) translateY(-10px); }
+.tooltip-bottom[data-tooltip]::after { border-color: transparent transparent rgba(230, 215, 240, 0.2) transparent; transform: translateX(-50%) translateY(-10px); }
+.tooltip-bottom[data-tooltip]:hover::before, .tooltip-bottom[data-tooltip]:hover::after { transform: translateX(-50%) translateY(0); }

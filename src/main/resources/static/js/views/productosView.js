@@ -1,7 +1,7 @@
 import { httpClient } from '../services/httpClient.js';
 import { icons, texto, soles, setTitle, getContent, showToast, showModal, closeModal, campo } from '../ui.js';
 
-let productos = [];
+let productosGlobal = [];
 let filtroCategoria = '';
 
 export async function loadProductosView() {
@@ -11,41 +11,18 @@ export async function loadProductosView() {
   try {
     let url = '/api/admin/productos';
     if (filtroCategoria) url += '?categoria=' + filtroCategoria;
-    productos = await httpClient.get(url);
-    renderProductos();
+    productosGlobal = await httpClient.get(url);
+    renderProductosView();
   } catch (error) {
     showToast('Error al cargar productos: ' + error.message, 'error');
     content.innerHTML = '<div class="empty-state" style="color: var(--danger)">Error de conexión.</div>';
   }
 }
 
-function renderProductos() {
-  let filas = '';
-  for (const p of productos) {
-    const estado = p.disponible
-      ? '<span class="status-badge completado">Disponible</span>'
-      : '<span class="status-badge cancelado">Agotado</span>';
-    const textoBoton = p.disponible ? 'Marcar agotado' : 'Marcar disponible';
-    filas += `
-      <tr>
-        <td>${texto(p.nombre)}</td>
-        <td>${p.categoria === 'COCINA' ? 'Cocina' : 'Barra'}</td>
-        <td>${soles(p.precio)}</td>
-        <td>${estado}</td>
-        <td>
-          <div class="table-actions">
-            <button class="btn-icon-small" title="Editar" onclick="editarProducto(${p.id})">${icons.edit}</button>
-            <button class="btn-icon-small" title="${textoBoton}" onclick="cambiarDisponibilidad(${p.id})">${icons.power}</button>
-            <button class="btn-icon-small delete" title="Eliminar" onclick="eliminarProducto(${p.id})">${icons.delete}</button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }
-  if (productos.length === 0) {
-    filas = '<tr><td colspan="5" style="text-align:center; color: var(--text-muted)">No hay productos registrados.</td></tr>';
-  }
-  getContent().innerHTML = `
+function renderProductosView() {
+  const content = getContent();
+  
+  content.innerHTML = `
     <div class="map-header-container">
       <div class="map-title-group">
         <h1>Carta del Local</h1>
@@ -53,37 +30,101 @@ function renderProductos() {
       </div>
       <button class="btn-new-category" onclick="nuevoProducto()">${icons.add} Nuevo Producto</button>
     </div>
-    <div class="toolbar">
-      <select id="filtro-categoria" class="modal-input toolbar-select">
-        <option value="">Todas las categorías</option>
-        <option value="COCINA" ${filtroCategoria === 'COCINA' ? 'selected' : ''}>Cocina</option>
-        <option value="BARRA" ${filtroCategoria === 'BARRA' ? 'selected' : ''}>Barra</option>
-      </select>
-      <span class="toolbar-info">${productos.length} productos</span>
+
+    <div class="toolbar-container">
+      <input type="text" id="search-producto" class="search-input" placeholder="🔍 Buscar producto por nombre...">
+      <div class="custom-select-wrapper">
+        <select id="filtro-categoria" class="custom-select">
+          <option value="">Todas las categorías</option>
+          <option value="COCINA" ${filtroCategoria === 'COCINA' ? 'selected' : ''}>Cocina</option>
+          <option value="BARRA" ${filtroCategoria === 'BARRA' ? 'selected' : ''}>Barra</option>
+        </select>
+      </div>
     </div>
-    <table class="data-table">
-      <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th>Acciones</th></tr></thead>
-      <tbody>${filas}</tbody>
-    </table>
+
+    <div class="products-layout">
+      <div class="product-column">
+        <div class="product-column-header">
+          <h2 class="product-column-title">Disponibles <span class="category-badge" id="badge-disponibles">0</span></h2>
+        </div>
+        <div class="product-list" id="lista-disponibles"></div>
+      </div>
+      
+      <div class="product-column">
+        <div class="product-column-header">
+          <h2 class="product-column-title" style="color: var(--text-muted)">Agotados <span class="category-badge" id="badge-agotados" style="background: rgba(255, 77, 77, 0.15); color: var(--danger); border-color: rgba(255, 77, 77, 0.3);">0</span></h2>
+        </div>
+        <div class="product-list" id="lista-agotados"></div>
+      </div>
+    </div>
   `;
+
   document.getElementById('filtro-categoria').addEventListener('change', (e) => {
     filtroCategoria = e.target.value;
     loadProductosView();
   });
+
+  document.getElementById('search-producto').addEventListener('input', () => {
+    filtrarYRenderizarProductos();
+  });
+
+  filtrarYRenderizarProductos();
 }
 
-function buscarProducto(id) {
-  for (const p of productos) {
-    if (p.id === id) return p;
+function filtrarYRenderizarProductos() {
+  const textoBusqueda = document.getElementById('search-producto').value.toLowerCase();
+  
+  const filtrados = productosGlobal.filter(p => p.nombre.toLowerCase().includes(textoBusqueda));
+  
+  const disponibles = filtrados.filter(p => p.disponible);
+  const agotados = filtrados.filter(p => !p.disponible);
+
+  document.getElementById('badge-disponibles').textContent = disponibles.length;
+  document.getElementById('badge-agotados').textContent = agotados.length;
+
+  const listaDisp = document.getElementById('lista-disponibles');
+  const listaAgot = document.getElementById('lista-agotados');
+
+  listaDisp.innerHTML = disponibles.length 
+    ? disponibles.map(p => crearTarjetaProducto(p)).join('') 
+    : '<div class="empty-state-col">No hay productos disponibles.</div>';
+    
+  listaAgot.innerHTML = agotados.length 
+    ? agotados.map(p => crearTarjetaProducto(p)).join('') 
+    : '<div class="empty-state-col">No hay productos agotados.</div>';
+}
+
+function crearTarjetaProducto(p) {
+  let btnEstado = '';
+  if (p.disponible) {
+    btnEstado = `<button class="btn-icon-status status-available" data-tooltip="Cambiar a Agotado" onclick="cambiarDisponibilidad(${p.id})">${icons.check}</button>`;
+  } else {
+    btnEstado = `<button class="btn-icon-status status-out" data-tooltip="Cambiar a Disponible" onclick="cambiarDisponibilidad(${p.id})">${icons.block}</button>`;
   }
-  return null;
+
+  return `
+    <div class="producto-card ${p.disponible ? 'disponible' : 'agotado'}">
+      <div class="producto-info">
+        <div class="producto-nombre">${texto(p.nombre)}</div>
+        <div class="producto-meta">
+          <span class="producto-cat">${p.categoria === 'COCINA' ? 'Cocina' : 'Barra'}</span>
+          <span class="producto-precio">${soles(p.precio)}</span>
+        </div>
+      </div>
+      <div class="producto-actions">
+        <button class="btn-icon-small" data-tooltip="Editar producto" onclick="editarProducto(${p.id})">${icons.edit}</button>
+        ${btnEstado}
+        <button class="btn-icon-small delete" data-tooltip="Eliminar producto" onclick="eliminarProducto(${p.id})">${icons.delete}</button>
+      </div>
+    </div>
+  `;
 }
 
 window.nuevoProducto = function () {
   showModal('Nuevo Producto', `
     ${campo('Nombre', '<input type="text" id="prod-nombre" class="modal-input" placeholder="Ej. Lomo saltado">')}
     ${campo('Precio (S/)', '<input type="number" id="prod-precio" class="modal-input" min="0.01" step="0.01" placeholder="0.00">')}
-    ${campo('Categoría', `<select id="prod-categoria" class="modal-input"><option value="COCINA">Cocina</option><option value="BARRA">Barra</option></select>`)}
+    ${campo('Categoría', `<div class="custom-select-wrapper"><select id="prod-categoria" class="custom-select"><option value="COCINA">Cocina</option><option value="BARRA">Barra</option></select></div>`)}
   `, 'Crear Producto', async () => {
     const nombre = document.getElementById('prod-nombre').value.trim();
     const precio = parseFloat(document.getElementById('prod-precio').value);
@@ -102,7 +143,7 @@ window.nuevoProducto = function () {
 };
 
 window.editarProducto = function (id) {
-  const p = buscarProducto(id);
+  const p = productosGlobal.find(x => x.id === id);
   if (!p) return;
   showModal('Editar Producto', `
     ${campo('Nombre', `<input type="text" id="prod-nombre" class="modal-input" value="${texto(p.nombre)}">`)}
@@ -124,7 +165,7 @@ window.editarProducto = function (id) {
 };
 
 window.cambiarDisponibilidad = async function (id) {
-  const p = buscarProducto(id);
+  const p = productosGlobal.find(x => x.id === id);
   if (!p) return;
   const accion = p.disponible ? 'desactivar' : 'activar';
   try {
@@ -137,7 +178,7 @@ window.cambiarDisponibilidad = async function (id) {
 };
 
 window.eliminarProducto = function (id) {
-  const p = buscarProducto(id);
+  const p = productosGlobal.find(x => x.id === id);
   if (!p) return;
   showModal('Eliminar Producto', `
     <p style="color: var(--text-main); text-align: center;">¿Eliminar <strong>${texto(p.nombre)}</strong> de la carta?</p>

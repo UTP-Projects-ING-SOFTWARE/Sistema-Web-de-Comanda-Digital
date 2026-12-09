@@ -5,3 +5,5 @@
 @import './components/ticketPreparacion.css';
 @import './views/login.css'; @import './views/dashboard.css';
 @import './views/operacion.css';
+@import './views/productos.css';
+@import './views/usuarios.css';
