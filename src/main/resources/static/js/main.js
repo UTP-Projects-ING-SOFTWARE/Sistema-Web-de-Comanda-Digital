@@ -4,7 +4,7 @@ import { icons, showToast, closeModal } from './ui.js';
 import { loadResumenView } from './views/resumenView.js';
 import { loadProductosView } from './views/productosView.js';
 import { loadUsuariosView } from './views/usuariosView.js';
-import { loadMeseroMesasView, recargarVistaMesero } from './views/meseroView.js';
+import { loadMeseroMesasView, recargarVistaMesero, verMesaActual } from './views/meseroView.js';
 import { loadPreparadorView, getAreaPreparador } from './views/preparadorView.js';
 import { loadMesasView } from './views/mesasView.js';
 
@@ -143,7 +143,10 @@ function conectarMesero() {
       showToast(`Pedido #${pedido.id} de la Mesa ${pedido.numeroMesa} está listo`, 'success');
       sumarNotificacion();
     }
+    
+    // Refrescar vista de mesas y modal abierto
     recargarVistaMesero();
+    verMesaActual();
   });
 }
 

@@ -141,3 +141,9 @@
 }
 .pedido-card-total { font-weight: 700; color: var(--text-main); font-size: 1.1rem; }
 .pedido-card-actions { display: flex; gap: 0.5rem; }
+
+.mesa-alerta { position: relative; border-color: rgba(0, 230, 118, 0.6) !important; box-shadow: 0 0 15px rgba(0, 230, 118, 0.3) !important; animation: pulse-alert 2s infinite; }
+@keyframes pulse-alert { 0% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(0, 230, 118, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0); } }
+.mesa-alerta-icon { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; background: var(--success); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px var(--success); z-index: 10; }
+.mesa-alerta-icon svg { width: 14px; height: 14px; fill: #000; animation: swing 1s infinite; }
+@keyframes swing { 20% { transform: rotate(15deg); } 40% { transform: rotate(-10deg); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-5deg); } 100% { transform: rotate(0deg); } }
