@@ -138,8 +138,8 @@ class MeseroControllerIT{
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/mesero/pedidos/" + id + "/enviar").session(session))
                 .andExpect(status().isOk());
-        actualizarEstadoPedido.marcarEnPreparacion(id);
-        actualizarEstadoPedido.marcarListo(id);
+        actualizarEstadoPedido.marcarEnPreparacion(id, CategoriaProducto.COCINA);
+        actualizarEstadoPedido.marcarListo(id, CategoriaProducto.COCINA);
         mockMvc.perform(post("/api/mesero/pedidos/" + id + "/entregar").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("ENTREGADO"));

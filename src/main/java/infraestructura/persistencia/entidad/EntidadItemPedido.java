@@ -1,13 +1,6 @@
 package infraestructura.persistencia.entidad;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import dominio.modelo.EstadoItem;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 /**
  *
@@ -29,6 +22,9 @@ public class EntidadItemPedido{
     private int cantidad;
     @Column(nullable=false, precision=10, scale=2)
     private BigDecimal subtotal;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable=false, length=20)
+    private EstadoItem estado;
     public EntidadItemPedido(){}
     public Long getId(){return id;}
     public void setId(Long id){this.id=id;}
@@ -40,4 +36,6 @@ public class EntidadItemPedido{
     public void setCantidad(int cantidad){this.cantidad=cantidad;}
     public BigDecimal getSubtotal(){return subtotal;}
     public void setSubtotal(BigDecimal subtotal){this.subtotal=subtotal;}
+    public EstadoItem getEstado(){return estado;}
+    public void setEstado(EstadoItem estado){this.estado=estado;}
 }

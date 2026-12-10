@@ -84,6 +84,19 @@ class CocinaBarraControllerIT{
     void barraEnPreparacionVeSuItem() throws Exception{
         mockMvc.perform(post("/api/cocina/pedidos/" + pedidoId + "/preparacion"))
                 .andExpect(status().isOk());
+        // Tras la preparación de Cocina, Barra aún no debe tener ítems en preparación
+        mockMvc.perform(get("/api/barra/pedidos/en-preparacion"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        // Y el ítem de Barra debe seguir en pendientes
+        mockMvc.perform(get("/api/barra/pedidos/pendientes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].items[0].nombreProducto").value("Pisco Sour"));
+        // Ahora Barra marca su preparación
+        mockMvc.perform(post("/api/barra/pedidos/" + pedidoId + "/preparacion"))
+                .andExpect(status().isOk());
+        // Y ahora sí aparece en preparación de Barra
         mockMvc.perform(get("/api/barra/pedidos/en-preparacion"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -103,7 +116,7 @@ class CocinaBarraControllerIT{
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/cocina/pedidos/" + pedidoId + "/listo"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("LISTO"));
+                .andExpect(jsonPath("$.estado").value("ENVIADO"));
     }
     @Test
     void prepararPedidoEnviadoDosVecesDevuelve409() throws Exception{

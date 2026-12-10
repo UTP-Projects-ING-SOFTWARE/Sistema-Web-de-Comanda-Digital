@@ -15,7 +15,7 @@ public class ItemPedidoMapper{
         if(e==null)
             return null;
         Producto producto=ProductoMapper.aDominio(e.getProducto());
-        return ItemPedido.reconstruir(producto, e.getCantidad(), new Monto(e.getSubtotal()), e.getId());
+        return ItemPedido.reconstruir(producto, e.getCantidad(), new Monto(e.getSubtotal()), e.getEstado(), e.getId());
     }
     public static EntidadItemPedido aEntidad(ItemPedido item, EntidadPedido parent,
                                               EntidadProducto productoManaged){
@@ -27,6 +27,7 @@ public class ItemPedidoMapper{
         e.setProducto(productoManaged);
         e.setCantidad(item.getCantidad());
         e.setSubtotal(item.getSubtotal().valor());
+        e.setEstado(item.getEstado());
         return e;
     }
 }

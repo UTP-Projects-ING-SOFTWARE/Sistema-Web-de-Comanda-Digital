@@ -59,8 +59,8 @@ class CuentaTest{
     void cerrarCuentaSinPedidosActivosFunciona(){
         pedido1.agregarItem(new Producto("Ceviche", Monto.de("25.50"), CategoriaProducto.COCINA), 1);
         pedido1.enviar();
-        pedido1.marcarEnPreparacion();
-        pedido1.marcarListo();
+        pedido1.marcarEnPreparacion(CategoriaProducto.COCINA);
+        pedido1.marcarListo(CategoriaProducto.COCINA);
         pedido1.marcarEntregado();
         pedido1.marcarPagado();
         cuenta.agregarPedido(pedido1);

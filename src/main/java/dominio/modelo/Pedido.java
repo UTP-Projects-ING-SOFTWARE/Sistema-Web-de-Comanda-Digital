@@ -66,15 +66,58 @@ public class Pedido{
             throw new IllegalStateException("No se puede enviar un pedido sin ítems");
         this.estado=EstadoPedido.ENVIADO;
     }
-    public void marcarEnPreparacion(){
-        if(estado!=EstadoPedido.ENVIADO)
-            throw new IllegalStateException("Solo se puede marcar en preparación un pedido ENVIADO");
-        this.estado=EstadoPedido.EN_PREPARACION;
+    public void marcarEnPreparacion(CategoriaProducto categoria) {
+        if (estado != EstadoPedido.ENVIADO && estado != EstadoPedido.EN_PREPARACION) {
+            throw new IllegalStateException("El pedido debe estar ENVIADO o EN_PREPARACION para iniciar preparación");
+        }
+        boolean encontrado = false;
+        for (ItemPedido item : items) {
+            if (item.getProducto().getCategoria() == categoria && item.getEstado() == EstadoItem.PENDIENTE) {
+                item.marcarEnPreparacion();
+                encontrado = true;
+            }
+        }
+        if (!encontrado) {
+            throw new IllegalStateException("No hay ítems pendientes de " + categoria + " para preparar");
+        }
+        recalcularEstadoGlobal();
     }
-    public void marcarListo(){
-        if(estado!=EstadoPedido.EN_PREPARACION)
-            throw new IllegalStateException("Solo se puede marcar listo un pedido EN_PREPARACION");
-        this.estado=EstadoPedido.LISTO;
+    public void marcarListo(CategoriaProducto categoria) {
+        if (estado != EstadoPedido.ENVIADO && estado != EstadoPedido.EN_PREPARACION) {
+            throw new IllegalStateException("El pedido debe estar ENVIADO o EN_PREPARACION para marcar listo");
+        }
+        boolean encontrado = false;
+        for (ItemPedido item : items) {
+            if (item.getProducto().getCategoria() == categoria && item.getEstado() == EstadoItem.EN_PREPARACION) {
+                item.marcarListo();
+                encontrado = true;
+            }
+        }
+        if (!encontrado) {
+            throw new IllegalStateException("No hay ítems en preparación de " + categoria + " para marcar listos");
+        }
+        recalcularEstadoGlobal();
+    }
+    private void recalcularEstadoGlobal() {
+        boolean todosListos = true;
+        boolean algunEnPreparacion = false;
+        boolean algunPendiente = false;
+        for (ItemPedido item : items) {
+            if (item.getEstado() == EstadoItem.PENDIENTE) {
+                algunPendiente = true;
+                todosListos = false;
+            } else if (item.getEstado() == EstadoItem.EN_PREPARACION) {
+                algunEnPreparacion = true;
+                todosListos = false;
+            }
+        }
+        if (todosListos) {
+            this.estado = EstadoPedido.LISTO;
+        } else if (algunEnPreparacion) {
+            this.estado = EstadoPedido.EN_PREPARACION;
+        } else if (algunPendiente) {
+            this.estado = EstadoPedido.ENVIADO;
+        }
     }
     public void marcarEntregado(){
         if(estado!=EstadoPedido.LISTO)
@@ -90,6 +133,10 @@ public class Pedido{
         if(estado==EstadoPedido.PAGADO)
             throw new IllegalStateException("No se puede cancelar un pedido ya pagado");
         this.estado=EstadoPedido.CANCELADO;
+        for (int i = 0; i < items.size(); i++) {
+            ItemPedido item = items.get(i);
+            items.set(i, ItemPedido.reconstruir(item.getProducto(), item.getCantidad(), item.getSubtotal(), EstadoItem.CANCELADO, item.getId()));
+        }
     }
     private void recalcularTotal(){
         this.total=CalcularTotal.de(items);

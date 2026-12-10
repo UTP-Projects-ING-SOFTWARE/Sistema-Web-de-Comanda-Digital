@@ -1,12 +1,12 @@
 package aplicacion.casosdeuso;
 import dominio.excepcion.RecursoNoEncontradoException;
-import dominio.modelo.EstadoPedido;
-import dominio.modelo.Pedido;
+import dominio.modelo.*;
 import dominio.puerto.externo.LoggerPort;
 import dominio.puerto.externo.NotificadorPedido;
 import dominio.puerto.repositorio.RepositorioPedido;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.ArrayList;
 import java.util.List;
 /**
  *
@@ -25,25 +25,33 @@ public class ActualizarEstadoPedido{
         this.notificadorPedido=notificadorPedido;
         this.logger=logger;
     }
-    public void marcarEnPreparacion(Long pedidoId){
+    public void marcarEnPreparacion(Long pedidoId, CategoriaProducto categoria){
         Pedido pedido=obtenerPedidoOLanzar(pedidoId);
-        pedido.marcarEnPreparacion();
+        pedido.marcarEnPreparacion(categoria);
         repositorioPedido.actualizar(pedido);
         notificadorPedido.notificarCambioEstado(pedido);
-        logger.info("Pedido en preparación: {}", pedido);
+        logger.info("Pedido en preparación ({}): {}", categoria, pedido);
     }
-    public void marcarListo(Long pedidoId){
+    public void marcarListo(Long pedidoId, CategoriaProducto categoria){
         Pedido pedido=obtenerPedidoOLanzar(pedidoId);
-        pedido.marcarListo();
+        pedido.marcarListo(categoria);
         repositorioPedido.actualizar(pedido);
         notificadorPedido.notificarCambioEstado(pedido);
-        logger.info("Pedido listo para servir: {}", pedido);
+        logger.info("Pedido listo ({}): {}", categoria, pedido);
     }
-    public List<Pedido> listarPendientes(){
-        return repositorioPedido.listarPorEstado(EstadoPedido.ENVIADO);
+    public List<Pedido> listarPendientes(CategoriaProducto categoria){
+        List<Pedido> pedidos = new ArrayList<>();
+        pedidos.addAll(repositorioPedido.listarPorEstado(EstadoPedido.ENVIADO));
+        pedidos.addAll(repositorioPedido.listarPorEstado(EstadoPedido.EN_PREPARACION));
+        return pedidos.stream()
+                .filter(p -> p.getItems().stream().anyMatch(i -> i.getProducto().getCategoria() == categoria && i.getEstado() == EstadoItem.PENDIENTE))
+                .toList();
     }
-    public List<Pedido> listarEnPreparacion(){
-        return repositorioPedido.listarPorEstado(EstadoPedido.EN_PREPARACION);
+    public List<Pedido> listarEnPreparacion(CategoriaProducto categoria){
+        List<Pedido> pedidos = repositorioPedido.listarPorEstado(EstadoPedido.EN_PREPARACION);
+        return pedidos.stream()
+                .filter(p -> p.getItems().stream().anyMatch(i -> i.getProducto().getCategoria() == categoria && i.getEstado() == EstadoItem.EN_PREPARACION))
+                .toList();
     }
     private Pedido obtenerPedidoOLanzar(Long id){
         if(id==null)

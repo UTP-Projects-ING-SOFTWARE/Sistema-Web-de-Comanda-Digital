@@ -105,7 +105,7 @@ class PedidoTest{
     void agregarItemDespuesDeEnPreparacionFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
         assertThatThrownBy(()->pedido.agregarItem(chicha, 1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("CREADO o ENVIADO");
@@ -114,7 +114,7 @@ class PedidoTest{
     void eliminarItemDespuesDeEnPreparacionFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
         assertThatThrownBy(()->pedido.eliminarItem(ceviche))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("CREADO o ENVIADO");
@@ -122,16 +122,16 @@ class PedidoTest{
     @Test
     void marcarEnPreparacionSinEnviadoFalla(){
         pedido.agregarItem(ceviche, 1);
-        assertThatThrownBy(pedido::marcarEnPreparacion)
+        assertThatThrownBy(()->pedido.marcarEnPreparacion(CategoriaProducto.COCINA))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ENVIADO");
+                .hasMessageContaining("El pedido debe estar ENVIADO o EN_PREPARACION para iniciar preparación");
     }
     @Test
     void flujoCompletoHastaPagado(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
-        pedido.marcarListo();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
+        pedido.marcarListo(CategoriaProducto.COCINA);
         pedido.marcarEntregado();
         pedido.marcarPagado();
         assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.PAGADO);
@@ -140,15 +140,15 @@ class PedidoTest{
     void marcarListoSinPreparacionFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        assertThatThrownBy(pedido::marcarListo)
+        assertThatThrownBy(()->pedido.marcarListo(CategoriaProducto.COCINA))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("EN_PREPARACION");
+                .hasMessageContaining("No hay ítems en preparación");
     }
     @Test
     void marcarEntregadoSinListoFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
         assertThatThrownBy(pedido::marcarEntregado)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("LISTO");
@@ -157,8 +157,8 @@ class PedidoTest{
     void marcarPagadoSinEntregadoFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
-        pedido.marcarListo();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
+        pedido.marcarListo(CategoriaProducto.COCINA);
         assertThatThrownBy(pedido::marcarPagado)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ENTREGADO");
@@ -180,8 +180,8 @@ class PedidoTest{
     void cancelarDesdePagadoFalla(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        pedido.marcarEnPreparacion();
-        pedido.marcarListo();
+        pedido.marcarEnPreparacion(CategoriaProducto.COCINA);
+        pedido.marcarListo(CategoriaProducto.COCINA);
         pedido.marcarEntregado();
         pedido.marcarPagado();
         assertThatThrownBy(pedido::cancelar)

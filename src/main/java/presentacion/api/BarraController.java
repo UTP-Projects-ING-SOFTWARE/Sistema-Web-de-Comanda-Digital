@@ -4,11 +4,7 @@ import aplicacion.casosdeuso.TomarPedido;
 import dominio.modelo.CategoriaProducto;
 import dominio.modelo.Pedido;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import presentacion.api.dto.PedidoDTO;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,20 +25,20 @@ public class BarraController{
     }
     @GetMapping("/pedidos/pendientes")
     public ResponseEntity<List<PedidoDTO>> listarPendientes(){
-        return ResponseEntity.ok(filtrar(actualizarEstadoPedido.listarPendientes()));
+        return ResponseEntity.ok(filtrar(actualizarEstadoPedido.listarPendientes(CATEGORIA)));
     }
     @GetMapping("/pedidos/en-preparacion")
     public ResponseEntity<List<PedidoDTO>> listarEnPreparacion(){
-        return ResponseEntity.ok(filtrar(actualizarEstadoPedido.listarEnPreparacion()));
+        return ResponseEntity.ok(filtrar(actualizarEstadoPedido.listarEnPreparacion(CATEGORIA)));
     }
     @PostMapping("/pedidos/{id}/preparacion")
     public ResponseEntity<PedidoDTO> marcarEnPreparacion(@PathVariable Long id){
-        actualizarEstadoPedido.marcarEnPreparacion(id);
+        actualizarEstadoPedido.marcarEnPreparacion(id, CATEGORIA);
         return ResponseEntity.ok(PedidoDTO.desdeFiltradoPorCategoria(tomarPedido.obtener(id), CATEGORIA));
     }
     @PostMapping("/pedidos/{id}/listo")
     public ResponseEntity<PedidoDTO> marcarListo(@PathVariable Long id){
-        actualizarEstadoPedido.marcarListo(id);
+        actualizarEstadoPedido.marcarListo(id, CATEGORIA);
         return ResponseEntity.ok(PedidoDTO.desdeFiltradoPorCategoria(tomarPedido.obtener(id), CATEGORIA));
     }
     private List<PedidoDTO> filtrar(List<Pedido> pedidos){
