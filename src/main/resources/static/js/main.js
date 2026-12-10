@@ -4,7 +4,7 @@ import { icons, showToast, closeModal } from './ui.js';
 import { loadResumenView } from './views/resumenView.js';
 import { loadProductosView } from './views/productosView.js';
 import { loadUsuariosView } from './views/usuariosView.js';
-import { loadMeseroMesasView, loadPedidosAbiertosView, loadCobroView, recargarVistaMesero } from './views/meseroView.js';
+import { loadMeseroMesasView, recargarVistaMesero } from './views/meseroView.js';
 import { loadPreparadorView, getAreaPreparador } from './views/preparadorView.js';
 import { loadMesasView } from './views/mesasView.js';
 
@@ -89,9 +89,6 @@ function buildSidebar(rol) {
     html = `
       <div class="nav-category">Atención al Cliente</div>
       ${itemMenu('mesero-mesas', icons.grid, 'icon-pink', 'Mesas y Comandas')}
-      ${itemMenu('mesero-pedidos', icons.list, 'icon-cyan', 'Mis Pedidos Abiertos')}
-      <div class="nav-category">Facturación</div>
-      ${itemMenu('mesero-cobro', icons.cash, 'icon-yellow', 'Registrar Cobro')}
     `;
   } else if (rol === 'PREPARADOR') {
     html = `
@@ -124,8 +121,6 @@ function abrirVista(vista) {
   else if (vista === 'productos') loadProductosView();
   else if (vista === 'usuarios') loadUsuariosView();
   else if (vista === 'mesero-mesas') loadMeseroMesasView();
-  else if (vista === 'mesero-pedidos') loadPedidosAbiertosView();
-  else if (vista === 'mesero-cobro') loadCobroView();
   else if (vista === 'cocina') { conectarPreparador('cocina'); loadPreparadorView('cocina'); }
   else if (vista === 'barra') { conectarPreparador('barra'); loadPreparadorView('barra'); }
 }

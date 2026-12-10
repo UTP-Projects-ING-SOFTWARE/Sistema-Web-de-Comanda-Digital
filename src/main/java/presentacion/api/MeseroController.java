@@ -1,37 +1,13 @@
 package presentacion.api;
-import aplicacion.casosdeuso.CancelarPedido;
-import aplicacion.casosdeuso.CobrarPedido;
-import aplicacion.casosdeuso.EntregarPedido;
-import aplicacion.casosdeuso.EnviarPedido;
-import aplicacion.casosdeuso.GestionMesas;
-import aplicacion.casosdeuso.GestionProductos;
-import aplicacion.casosdeuso.LiberarMesa;
-import aplicacion.casosdeuso.TomarPedido;
-import dominio.modelo.CategoriaProducto;
-import dominio.modelo.Mesa;
-import dominio.modelo.Mesero;
-import dominio.modelo.Pago;
-import dominio.modelo.Producto;
+import aplicacion.casosdeuso.*;
+import dominio.modelo.*;
 import infraestructura.seguridad.UsuarioDetails;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import presentacion.api.dto.AgregarItemRequest;
-import presentacion.api.dto.CobrarPedidoRequest;
-import presentacion.api.dto.IniciarPedidoRequest;
-import presentacion.api.dto.MesaDTO;
-import presentacion.api.dto.PagoDTO;
-import presentacion.api.dto.PedidoDTO;
-import presentacion.api.dto.ProductoDTO;
+import org.springframework.web.bind.annotation.*;
+import presentacion.api.dto.*;
 import java.util.List;
 /**
  *
@@ -42,26 +18,29 @@ import java.util.List;
 public class MeseroController{
     private final GestionMesas gestionMesas;
     private final GestionProductos gestionProductos;
+    private final GestionCuentas gestionCuentas;
     private final TomarPedido tomarPedido;
     private final EnviarPedido enviarPedido;
     private final EntregarPedido entregarPedido;
-    private final CobrarPedido cobrarPedido;
+    private final CobrarCuenta cobrarCuenta;
     private final CancelarPedido cancelarPedido;
     private final LiberarMesa liberarMesa;
     public MeseroController(GestionMesas gestionMesas,
                             GestionProductos gestionProductos,
+                            GestionCuentas gestionCuentas,
                             TomarPedido tomarPedido,
                             EnviarPedido enviarPedido,
                             EntregarPedido entregarPedido,
-                            CobrarPedido cobrarPedido,
+                            CobrarCuenta cobrarCuenta,
                             CancelarPedido cancelarPedido,
                             LiberarMesa liberarMesa){
         this.gestionMesas=gestionMesas;
         this.gestionProductos=gestionProductos;
+        this.gestionCuentas=gestionCuentas;
         this.tomarPedido=tomarPedido;
         this.enviarPedido=enviarPedido;
         this.entregarPedido=entregarPedido;
-        this.cobrarPedido=cobrarPedido;
+        this.cobrarCuenta=cobrarCuenta;
         this.cancelarPedido=cancelarPedido;
         this.liberarMesa=liberarMesa;
     }
@@ -89,21 +68,28 @@ public class MeseroController{
                 :gestionProductos.listarDisponibles();
         return ResponseEntity.ok(productos.stream().map(ProductoDTO::desde).toList());
     }
+    @PostMapping("/cuentas")
+    public ResponseEntity<CuentaDTO> abrirCuenta(@Valid @RequestBody AbrirCuentaRequest peticion){
+        return ResponseEntity.status(HttpStatus.CREATED).body(CuentaDTO.desde(gestionCuentas.abrir(peticion.mesaId())));
+    }
+    @GetMapping("/cuentas")
+    public ResponseEntity<List<CuentaDTO>> listarCuentasPorMesa(@RequestParam Long mesaId){
+        return ResponseEntity.ok(gestionCuentas.listarPorMesa(mesaId).stream().map(CuentaDTO::desde).toList());
+    }
+    @GetMapping("/cuentas/{id}/pedidos")
+    public ResponseEntity<List<PedidoDTO>> listarPedidosPorCuenta(@PathVariable Long id){
+        return ResponseEntity.ok(gestionCuentas.listarPedidosPorCuenta(id).stream().map(PedidoDTO::desde).toList());
+    }
     @PostMapping("/pedidos")
     public ResponseEntity<PedidoDTO> iniciarPedido(@Valid @RequestBody IniciarPedidoRequest peticion,
                                                    @AuthenticationPrincipal UsuarioDetails details){
         Mesero mesero=meseroAutenticado(details);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(PedidoDTO.desde(tomarPedido.iniciar(peticion.mesaId(), mesero)));
+                .body(PedidoDTO.desde(tomarPedido.crearPedido(peticion.cuentaId(), mesero)));
     }
     @GetMapping("/pedidos/{id}")
     public ResponseEntity<PedidoDTO> obtenerPedido(@PathVariable Long id){
         return ResponseEntity.ok(PedidoDTO.desde(tomarPedido.obtener(id)));
-    }
-    @GetMapping("/pedidos")
-    public ResponseEntity<List<PedidoDTO>> listarActivosPorMesa(@RequestParam Long mesaId){
-        return ResponseEntity.ok(tomarPedido.listarActivosPorMesa(mesaId).stream()
-                .map(PedidoDTO::desde).toList());
     }
     @PostMapping("/pedidos/{id}/items")
     public ResponseEntity<PedidoDTO> agregarItem(@PathVariable Long id,
@@ -127,10 +113,10 @@ public class MeseroController{
         entregarPedido.ejecutar(id);
         return ResponseEntity.ok(PedidoDTO.desde(tomarPedido.obtener(id)));
     }
-    @PostMapping("/pedidos/{id}/pagar")
-    public ResponseEntity<PagoDTO> pagarPedido(@PathVariable Long id,
+    @PostMapping("/cuentas/{id}/pagar")
+    public ResponseEntity<PagoDTO> pagarCuenta(@PathVariable Long id,
                                                @Valid @RequestBody CobrarPedidoRequest peticion){
-        Pago pago=cobrarPedido.ejecutar(id, peticion.tipo());
+        Pago pago=cobrarCuenta.ejecutar(id, peticion.tipo());
         return ResponseEntity.status(HttpStatus.CREATED).body(PagoDTO.desde(pago));
     }
     @PostMapping("/pedidos/{id}/cancelar")

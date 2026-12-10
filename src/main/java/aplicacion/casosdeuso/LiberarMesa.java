@@ -1,10 +1,10 @@
 package aplicacion.casosdeuso;
 import dominio.excepcion.RecursoNoEncontradoException;
+import dominio.modelo.Cuenta;
 import dominio.modelo.Mesa;
-import dominio.modelo.Pedido;
 import dominio.puerto.externo.LoggerPort;
+import dominio.puerto.repositorio.RepositorioCuenta;
 import dominio.puerto.repositorio.RepositorioMesa;
-import dominio.puerto.repositorio.RepositorioPedido;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -16,13 +16,13 @@ import java.util.List;
 @Transactional
 public class LiberarMesa{
     private final RepositorioMesa repositorioMesa;
-    private final RepositorioPedido repositorioPedido;
+    private final RepositorioCuenta repositorioCuenta;
     private final LoggerPort logger;
     public LiberarMesa(RepositorioMesa repositorioMesa,
-                       RepositorioPedido repositorioPedido,
+                       RepositorioCuenta repositorioCuenta,
                        LoggerPort logger){
         this.repositorioMesa=repositorioMesa;
-        this.repositorioPedido=repositorioPedido;
+        this.repositorioCuenta=repositorioCuenta;
         this.logger=logger;
     }
     public void ejecutar(Long mesaId){
@@ -30,10 +30,9 @@ public class LiberarMesa{
             throw new IllegalArgumentException("ID de mesa no puede ser nulo");
         Mesa mesa=repositorioMesa.buscarPorId(mesaId)
                 .orElseThrow(()->new RecursoNoEncontradoException("Mesa no encontrada"));
-        List<Pedido> pedidosActivos=repositorioPedido.listarActivosPorMesa(mesa);
-        if(!pedidosActivos.isEmpty())
-            throw new IllegalStateException("No se puede liberar la mesa: tiene " 
-                    + pedidosActivos.size() + " pedido(s) activo(s)");
+        List<Cuenta> cuentasAbiertas = repositorioCuenta.listarAbiertasPorMesa(mesa);
+        if(!cuentasAbiertas.isEmpty())
+            throw new IllegalStateException("No se puede liberar la mesa: tiene cuentas abiertas");
         mesa.liberar();
         repositorioMesa.actualizar(mesa);
         logger.info("Mesa liberada: {}", mesa);

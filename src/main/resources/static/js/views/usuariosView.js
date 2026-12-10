@@ -1,5 +1,5 @@
 import { httpClient } from '../services/httpClient.js';
-import { icons, texto, setTitle, getContent, showToast, showModal, closeModal, campo } from '../ui.js';
+import { icons, formIcons, texto, setTitle, getContent, showToast, showModal, closeModal, campo } from '../ui.js';
 
 let usuariosGlobal = [];
 let filtroRol = '';
@@ -105,38 +105,161 @@ function filtrarYRenderizarUsuarios() {
 }
 
 function buscarUsuario(id) { return usuariosGlobal.find(u => u.id === id); }
-function dniValido(dni) { return /^[0-9]{8}$/.test(dni); }
 
+// MODAL DE CREACIÓN REDISEÑADO
 window.nuevoUsuario = function () {
-  showModal('Nuevo Integrante', `
-    ${campo('Código de usuario', '<input type="text" id="usu-codigo" class="modal-input" placeholder="Ej. mesero2">')}
-    ${campo('Contraseña', '<input type="password" id="usu-password" class="modal-input" placeholder="Mínimo 6 caracteres">')}
-    ${campo('DNI', '<input type="text" id="usu-dni" class="modal-input" maxlength="8" placeholder="8 dígitos">')}
-    ${campo('Nombre', '<input type="text" id="usu-nombre" class="modal-input">')}
-    ${campo('Apellido', '<input type="text" id="usu-apellido" class="modal-input">')}
-    ${campo('Rol', `<div class="custom-select-wrapper"><select id="usu-rol" class="custom-select"><option value="MESERO">Mesero</option><option value="PREPARADOR">Preparador</option><option value="ADMINISTRADOR">Administrador</option></select></div>`)}
-  `, 'Crear Integrante', async () => {
-    const datos = {
-      codigo: document.getElementById('usu-codigo').value.trim(),
-      password: document.getElementById('usu-password').value,
-      dni: document.getElementById('usu-dni').value.trim(),
-      nombre: document.getElementById('usu-nombre').value.trim(),
-      apellido: document.getElementById('usu-apellido').value.trim(),
-      rol: document.getElementById('usu-rol').value
-    };
-    if (!datos.codigo || !datos.nombre || !datos.apellido) return showToast('Complete todos los campos.', 'error');
-    if (datos.password.length < 6) return showToast('La contraseña debe tener al menos 6 caracteres.', 'error');
-    if (!dniValido(datos.dni)) return showToast('El DNI debe tener 8 dígitos.', 'error');
+  const modalRoot = document.getElementById('modal-root');
+  modalRoot.innerHTML = `
+    <div class="modal-overlay active" id="modal-overlay">
+      <div class="modal-box modal-large-form">
+        <h3 class="modal-title">Nuevo Integrante</h3>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-field">
+              <label>Código de Usuario</label>
+              <div class="input-icon-wrapper" id="wrap-codigo">
+                <input type="text" id="usu-codigo" class="modal-input" placeholder="Ej. mesero3">
+                <span class="validation-icon">${formIcons.check}</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>DNI</label>
+              <div class="input-icon-wrapper" id="wrap-dni">
+                <input type="text" id="usu-dni" class="modal-input" maxlength="8" placeholder="8 dígitos">
+                <span class="validation-icon">${formIcons.check}</span>
+              </div>
+              <span class="help-text">Debe contener exactamente 8 números.</span>
+            </div>
+            <div class="form-field">
+              <label>Nombre</label>
+              <div class="input-icon-wrapper" id="wrap-nombre">
+                <input type="text" id="usu-nombre" class="modal-input" placeholder="Ej. Carlos">
+                <span class="validation-icon">${formIcons.check}</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>Apellido</label>
+              <div class="input-icon-wrapper" id="wrap-apellido">
+                <input type="text" id="usu-apellido" class="modal-input" placeholder="Ej. Mendoza">
+                <span class="validation-icon">${formIcons.check}</span>
+              </div>
+            </div>
+            <div class="form-field form-field-full">
+              <label>Contraseña</label>
+              <div class="input-icon-wrapper" id="wrap-password">
+                <input type="password" id="usu-password" class="modal-input" placeholder="Mínimo 6 caracteres">
+                <span class="validation-icon">${formIcons.check}</span>
+                <button type="button" class="password-toggle" onclick="togglePassword()">${formIcons.eye}</button>
+              </div>
+            </div>
+            <div class="form-field form-field-full">
+              <label>Rol en el sistema</label>
+              <div class="custom-select-wrapper">
+                <select id="usu-rol" class="custom-select">
+                  <option value="MESERO">Mesero</option>
+                  <option value="PREPARADOR">Preparador</option>
+                  <option value="ADMINISTRADOR">Administrador</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-modal cancel" onclick="closeModal()">Cancelar</button>
+          <button class="btn-modal confirm" id="btn-crear-usuario">
+            <span class="spinner"></span> Crear Integrante
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modal-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-overlay') closeModal();
+  });
+
+  // Configurar validaciones en tiempo real
+  configurarValidaciones();
+
+  document.getElementById('btn-crear-usuario').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const codigo = document.getElementById('usu-codigo').value.trim();
+    const password = document.getElementById('usu-password').value;
+    const dni = document.getElementById('usu-dni').value.trim();
+    const nombre = document.getElementById('usu-nombre').value.trim();
+    const apellido = document.getElementById('usu-apellido').value.trim();
+    const rol = document.getElementById('usu-rol').value;
+
+    if (!codigo || !nombre || !apellido || !dni || !password) {
+      return showToast('Complete todos los campos correctamente.', 'error');
+    }
+
+    btn.classList.add('loading');
     try {
-      await httpClient.post('/api/admin/usuarios', datos);
+      await httpClient.post('/api/admin/usuarios', { codigo, password, dni, nombre, apellido, rol });
       closeModal();
-      showToast('Integrante creado', 'success');
+      showToast('Integrante creado exitosamente', 'success');
       loadUsuariosView();
     } catch (error) {
       showToast(error.message, 'error');
+    } finally {
+      btn.classList.remove('loading');
     }
   });
 };
+
+window.togglePassword = function() {
+  const input = document.getElementById('usu-password');
+  const btn = document.querySelector('.password-toggle');
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.innerHTML = formIcons.eyeOff;
+  } else {
+    input.type = 'password';
+    btn.innerHTML = formIcons.eye;
+  }
+};
+
+function configurarValidaciones() {
+  const reglas = [
+    { id: 'usu-codigo', wrap: 'wrap-codigo', valido: (v) => v.trim().length > 0 },
+    { id: 'usu-dni', wrap: 'wrap-dni', valido: (v) => /^[0-9]{8}$/.test(v.trim()) },
+    { id: 'usu-nombre', wrap: 'wrap-nombre', valido: (v) => v.trim().length > 0 },
+    { id: 'usu-apellido', wrap: 'wrap-apellido', valido: (v) => v.trim().length > 0 },
+    { id: 'usu-password', wrap: 'wrap-password', valido: (v) => v.length >= 6 }
+  ];
+
+  reglas.forEach(regla => {
+    const input = document.getElementById(regla.id);
+    const wrapper = document.getElementById(regla.wrap);
+    
+    input.addEventListener('input', () => {
+      const valor = input.value;
+      if (valor.length === 0) {
+        wrapper.classList.remove('valid', 'invalid');
+        input.classList.remove('valid', 'invalid');
+        return;
+      }
+
+      if (regla.valido(valor)) {
+        wrapper.classList.add('valid');
+        wrapper.classList.remove('invalid');
+        input.classList.add('valid');
+        input.classList.remove('invalid');
+        wrapper.querySelector('.validation-icon').innerHTML = formIcons.check;
+      } else {
+        wrapper.classList.add('invalid');
+        wrapper.classList.remove('valid');
+        input.classList.add('invalid');
+        input.classList.remove('valid');
+        wrapper.querySelector('.validation-icon').innerHTML = formIcons.error;
+      }
+    });
+  });
+}
+
+// ... (El resto de funciones editarUsuario, cambiarPassword, eliminarUsuario se mantienen igual) ...
+// Nota: Para no hacer el bloque tan largo, asumo que las funciones de editar/eliminar se mantienen del código anterior.
 
 window.editarUsuario = function (id) {
   const u = buscarUsuario(id);
@@ -150,7 +273,7 @@ window.editarUsuario = function (id) {
     const nombre = document.getElementById('usu-nombre').value.trim();
     const apellido = document.getElementById('usu-apellido').value.trim();
     if (!nombre || !apellido) return showToast('Complete todos los campos.', 'error');
-    if (!dniValido(dni)) return showToast('El DNI debe tener 8 dígitos.', 'error');
+    if (!/^[0-9]{8}$/.test(dni)) return showToast('El DNI debe tener 8 dígitos.', 'error');
     try {
       await httpClient.put(`/api/admin/usuarios/${id}`, { dni, nombre, apellido });
       closeModal();

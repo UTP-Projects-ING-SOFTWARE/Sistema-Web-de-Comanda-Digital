@@ -6,44 +6,42 @@ import java.time.LocalDateTime;
  */
 public class Pago{
     private Long id;
-    private Pedido pedido;
+    private Cuenta cuenta;
     private Monto monto;
     private TipoPago tipo;
     private LocalDateTime fecha;
     protected Pago(){}
-    public static Pago reconstruir(Pedido pedido, Monto monto, TipoPago tipo,
+    public static Pago reconstruir(Cuenta cuenta, Monto monto, TipoPago tipo,
                                    LocalDateTime fecha, Long id){
-        if(pedido==null)
-            throw new IllegalArgumentException("Pedido no puede ser nulo");
+        if(cuenta==null)
+            throw new IllegalArgumentException("Cuenta no puede ser nula");
         if(monto==null)
             throw new IllegalArgumentException("Monto no puede ser nulo");
-        if(monto.valor().compareTo(pedido.getTotal().valor())!=0)
-            throw new IllegalArgumentException("El monto no coincide con el total del pedido");
-        Pago p=new Pago(pedido, tipo);
+        Pago p=new Pago(cuenta, tipo);
         p.monto=monto;
         p.fecha=fecha;
         p.id=id;
         return p;
     }
-    public Pago(Pedido pedido, TipoPago tipo){
-        if(pedido==null)
-            throw new IllegalArgumentException("Pedido no puede ser nulo");
+    public Pago(Cuenta cuenta, TipoPago tipo){
+        if(cuenta==null)
+            throw new IllegalArgumentException("Cuenta no puede ser nula");
         if(tipo==null)
             throw new IllegalArgumentException("Tipo de pago no puede ser nulo");
-        this.pedido=pedido;
-        this.monto=pedido.getTotal();
+        this.cuenta=cuenta;
+        this.monto=cuenta.calcularTotal();
         this.tipo=tipo;
         this.fecha=LocalDateTime.now();
     }
     public Long getId(){return id;}
     public void setId(Long id){this.id=id;}
-    public Pedido getPedido(){return pedido;}
+    public Cuenta getCuenta(){return cuenta;}
     public Monto getMonto(){return monto;}
     public TipoPago getTipo(){return tipo;}
     public LocalDateTime getFecha(){return fecha;}
     @Override
     public String toString() {
-        return "Pago [pedido=" + pedido.getMesa().getNumero() +
+        return "Pago [cuenta=" + cuenta.getId() +
                ", monto=" + monto + ", tipo=" + tipo + "]";
     }
 }

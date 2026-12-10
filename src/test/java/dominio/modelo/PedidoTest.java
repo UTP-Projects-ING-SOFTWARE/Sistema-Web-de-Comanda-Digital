@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class PedidoTest{
     private Mesa mesa;
+    private Cuenta cuenta;
     private Mesero mesero;
     private Producto ceviche;
     private Producto chicha;
@@ -16,20 +17,21 @@ class PedidoTest{
     @BeforeEach
     void setup(){
         mesa=new Mesa("M1", "Salón");
+        cuenta=new Cuenta(mesa);
         mesero=new Mesero("juan", "hashfake123456", "12345678", "Juan", "Pérez");
         ceviche=new Producto("Ceviche", Monto.de("25.50"), CategoriaProducto.COCINA);
         chicha=new Producto("Chicha", Monto.de("8.00"), CategoriaProducto.BARRA);
-        pedido=new Pedido(mesa, mesero);
+        pedido=new Pedido(cuenta, mesero);
     }
     @Test
-    void constructorRechazaMesaNula(){
+    void constructorRechazaCuentaNula(){
         assertThatThrownBy(()->new Pedido(null, mesero))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Mesa");
+                .hasMessageContaining("Cuenta");
     }
     @Test
     void constructorRechazaMeseroNulo(){
-        assertThatThrownBy(()->new Pedido(mesa, null))
+        assertThatThrownBy(()->new Pedido(cuenta, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Mesero");
     }
@@ -86,19 +88,36 @@ class PedidoTest{
         assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.ENVIADO);
     }
     @Test
-    void agregarItemDespuesDeEnviadoFalla(){
+    void agregarItemDespuesDeEnviadoFunciona(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
-        assertThatThrownBy(()->pedido.agregarItem(chicha, 1))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("CREADO");
+        pedido.agregarItem(chicha, 1);
+        assertThat(pedido.cantidadItems()).isEqualTo(2);
     }
     @Test
-    void eliminarItemDespuesDeEnviadoFalla(){
+    void eliminarItemDespuesDeEnviadoFunciona(){
         pedido.agregarItem(ceviche, 1);
         pedido.enviar();
+        pedido.eliminarItem(ceviche);
+        assertThat(pedido.cantidadItems()).isZero();
+    }
+    @Test
+    void agregarItemDespuesDeEnPreparacionFalla(){
+        pedido.agregarItem(ceviche, 1);
+        pedido.enviar();
+        pedido.marcarEnPreparacion();
+        assertThatThrownBy(()->pedido.agregarItem(chicha, 1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CREADO o ENVIADO");
+    }
+    @Test
+    void eliminarItemDespuesDeEnPreparacionFalla(){
+        pedido.agregarItem(ceviche, 1);
+        pedido.enviar();
+        pedido.marcarEnPreparacion();
         assertThatThrownBy(()->pedido.eliminarItem(ceviche))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CREADO o ENVIADO");
     }
     @Test
     void marcarEnPreparacionSinEnviadoFalla(){

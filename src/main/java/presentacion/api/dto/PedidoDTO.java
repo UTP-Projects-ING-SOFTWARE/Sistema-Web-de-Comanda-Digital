@@ -1,8 +1,5 @@
 package presentacion.api.dto;
-import dominio.modelo.CategoriaProducto;
-import dominio.modelo.EstadoPedido;
-import dominio.modelo.ItemPedido;
-import dominio.modelo.Pedido;
+import dominio.modelo.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -13,7 +10,7 @@ import java.util.List;
  */
 public record PedidoDTO(
         Long id,
-        Long mesaId,
+        Long cuentaId,
         String numeroMesa,
         Long meseroId,
         String nombreMesero,
@@ -38,8 +35,8 @@ public record PedidoDTO(
                     item.getCantidad(),
                     item.getSubtotal().valor()));
         }
-        return new PedidoDTO(pedido.getId(), pedido.getMesa().getId(),
-                pedido.getMesa().getNumero(), pedido.getMesero().getId(),
+        return new PedidoDTO(pedido.getId(), pedido.getCuenta().getId(),
+                pedido.getCuenta().getMesa().getNumero(), pedido.getMesero().getId(),
                 pedido.getMesero().getNombre()+" "+pedido.getMesero().getApellido(),
                 pedido.getEstado(), pedido.getTotal().valor(),
                 pedido.getFechaCreacion(), items);
@@ -51,7 +48,7 @@ public record PedidoDTO(
             if(item.categoria()==categoria)
                 filtrados.add(item);
         }
-        return new PedidoDTO(completo.id(), completo.mesaId(), completo.numeroMesa(),
+        return new PedidoDTO(completo.id(), completo.cuentaId(), completo.numeroMesa(),
                 completo.meseroId(), completo.nombreMesero(), completo.estado(),
                 completo.total(), completo.fechaCreacion(), filtrados);
     }

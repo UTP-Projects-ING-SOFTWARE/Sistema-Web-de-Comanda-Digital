@@ -1,18 +1,6 @@
 package infraestructura.persistencia.entidad;
 import dominio.modelo.EstadoPedido;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,8 +16,8 @@ public class EntidadPedido{
     @GeneratedValue(strategy=GenerationType.IDENTITY)
     private Long id;
     @ManyToOne(fetch=FetchType.LAZY, optional=false)
-    @JoinColumn(name="mesa_id", nullable=false)
-    private EntidadMesa mesa;
+    @JoinColumn(name="cuenta_id", nullable=false)
+    private EntidadCuenta cuenta;
     @ManyToOne(fetch=FetchType.LAZY, optional=false)
     @JoinColumn(name="mesero_id", nullable=false)
     private EntidadUsuario mesero;
@@ -45,8 +33,8 @@ public class EntidadPedido{
     public EntidadPedido(){}
     public Long getId(){return id;}
     public void setId(Long id){this.id=id;}
-    public EntidadMesa getMesa(){return mesa;}
-    public void setMesa(EntidadMesa mesa){this.mesa=mesa;}
+    public EntidadCuenta getCuenta(){return cuenta;}
+    public void setCuenta(EntidadCuenta cuenta){this.cuenta=cuenta;}
     public EntidadUsuario getMesero(){return mesero;}
     public void setMesero(EntidadUsuario mesero){this.mesero=mesero;}
     public List<EntidadItemPedido> getItems(){return items;}

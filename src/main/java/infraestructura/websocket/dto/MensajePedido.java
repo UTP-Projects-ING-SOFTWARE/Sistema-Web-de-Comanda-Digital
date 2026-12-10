@@ -1,8 +1,5 @@
 package infraestructura.websocket.dto;
-import dominio.modelo.CategoriaProducto;
-import dominio.modelo.EstadoPedido;
-import dominio.modelo.ItemPedido;
-import dominio.modelo.Pedido;
+import dominio.modelo.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -34,7 +31,7 @@ public record MensajePedido(
                     i.getCantidad(),
                     i.getSubtotal().valor()));
         }
-        return new MensajePedido(p.getId(), p.getMesa().getNumero(),
+        return new MensajePedido(p.getId(), p.getCuenta().getMesa().getNumero(),
                 p.getMesero().getNombre()+" "+p.getMesero().getApellido(),
                 p.getEstado(), p.getTotal().valor(),
                 p.getFechaCreacion(), items);

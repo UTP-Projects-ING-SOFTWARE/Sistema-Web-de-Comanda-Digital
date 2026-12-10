@@ -9,27 +9,27 @@ import java.util.List;
  */
 public class Pedido{
     private Long id;
-    private Mesa mesa;
+    private Cuenta cuenta;
     private Mesero mesero;
     private final List<ItemPedido> items=new ArrayList<>();
     private Monto total;
     private EstadoPedido estado;
     private LocalDateTime fechaCreacion;
     protected Pedido(){}
-    public Pedido(Mesa mesa, Mesero mesero){
-        if(mesa==null)
-            throw new IllegalArgumentException("Mesa no puede ser nula");
+    public Pedido(Cuenta cuenta, Mesero mesero){
+        if(cuenta==null)
+            throw new IllegalArgumentException("Cuenta no puede ser nula");
         if(mesero==null)
             throw new IllegalArgumentException("Mesero no puede ser nulo");
-        this.mesa=mesa;
+        this.cuenta=cuenta;
         this.mesero=mesero;
         this.total=Monto.cero();
         this.estado=EstadoPedido.CREADO;
         this.fechaCreacion=LocalDateTime.now();
     }
-    public static Pedido reconstruir(Mesa mesa, Mesero mesero, List<ItemPedido> items,
+    public static Pedido reconstruir(Cuenta cuenta, Mesero mesero, List<ItemPedido> items,
         Monto total, EstadoPedido estado, LocalDateTime fechaCreacion, Long id){
-        Pedido p=new Pedido(mesa, mesero);
+        Pedido p=new Pedido(cuenta, mesero);
         p.items.clear();
         p.items.addAll(items);
         p.total=total;
@@ -39,8 +39,8 @@ public class Pedido{
         return p;
     }
     public void agregarItem(Producto producto, int cantidad){
-        if(estado!=EstadoPedido.CREADO)
-            throw new IllegalStateException("Solo se pueden agregar ítems a un pedido en estado CREADO");
+        if(estado!=EstadoPedido.CREADO && estado!=EstadoPedido.ENVIADO)
+            throw new IllegalStateException("Solo se pueden agregar ítems a un pedido en estado CREADO o ENVIADO");
         for (ItemPedido item:items){
             if(item.getProducto().equals(producto)){
                 item.actualizarCantidad(item.getCantidad()+cantidad);
@@ -52,16 +52,16 @@ public class Pedido{
         recalcularTotal();
     }
     public void eliminarItem(Producto producto){
-        if(estado!=EstadoPedido.CREADO)
-            throw new IllegalStateException("Solo se pueden eliminar ítems de un pedido en estado CREADO");
+        if(estado!=EstadoPedido.CREADO && estado!=EstadoPedido.ENVIADO)
+            throw new IllegalStateException("Solo se pueden eliminar ítems de un pedido en estado CREADO o ENVIADO");
         boolean eliminado=items.removeIf(i->i.getProducto().equals(producto));
         if(!eliminado)
             throw new IllegalArgumentException("El producto no está en el pedido");
         recalcularTotal();
     }
     public void enviar(){
-        if(estado!=EstadoPedido.CREADO)
-            throw new IllegalStateException("Solo se puede enviar un pedido en estado CREADO");
+        if(estado!=EstadoPedido.CREADO && estado!=EstadoPedido.ENVIADO)
+            throw new IllegalStateException("Solo se puede enviar un pedido en estado CREADO o ENVIADO");
         if(items.isEmpty())
             throw new IllegalStateException("No se puede enviar un pedido sin ítems");
         this.estado=EstadoPedido.ENVIADO;
@@ -96,7 +96,7 @@ public class Pedido{
     }
     public Long getId(){return id;}
     public void setId(Long id){this.id=id;}
-    public Mesa getMesa(){return mesa;}
+    public Cuenta getCuenta(){return cuenta;}
     public Mesero getMesero(){return mesero;}
     public int cantidadItems(){return items.size();}
     public List<ItemPedido> getItems(){return List.copyOf(items);}
@@ -105,7 +105,7 @@ public class Pedido{
     public LocalDateTime getFechaCreacion(){return fechaCreacion;}
     @Override
     public String toString() {
-        return "Pedido [mesa=" + mesa.getNumero() +
+        return "Pedido [cuenta=" + cuenta.getId() +
                ", mesero=" + mesero.getNombre() +
                ", items=" + cantidadItems() +
                ", total=" + total + ", estado=" + estado + "]";

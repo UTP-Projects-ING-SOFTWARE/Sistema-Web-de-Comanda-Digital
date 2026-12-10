@@ -1,14 +1,14 @@
 package infraestructura.persistencia.adaptador;
+import dominio.modelo.Cuenta;
 import dominio.modelo.EstadoPedido;
-import dominio.modelo.Mesa;
 import dominio.modelo.Pedido;
 import dominio.puerto.repositorio.RepositorioPedido;
-import infraestructura.persistencia.entidad.EntidadMesa;
+import infraestructura.persistencia.entidad.EntidadCuenta;
 import infraestructura.persistencia.entidad.EntidadPedido;
 import infraestructura.persistencia.entidad.EntidadProducto;
 import infraestructura.persistencia.entidad.EntidadUsuario;
 import infraestructura.persistencia.mapper.PedidoMapper;
-import infraestructura.persistencia.repositorioJPA.RepositorioMesaJPA;
+import infraestructura.persistencia.repositorioJPA.RepositorioCuentaJPA;
 import infraestructura.persistencia.repositorioJPA.RepositorioPedidoJPA;
 import infraestructura.persistencia.repositorioJPA.RepositorioProductoJPA;
 import infraestructura.persistencia.repositorioJPA.RepositorioUsuarioJPA;
@@ -22,15 +22,15 @@ import java.util.Optional;
 @Repository
 public class AdaptadorRepositorioPedido implements RepositorioPedido{
     private final RepositorioPedidoJPA jpa;
-    private final RepositorioMesaJPA jpaMesa;
+    private final RepositorioCuentaJPA jpaCuenta;
     private final RepositorioUsuarioJPA jpaUsuario;
     private final RepositorioProductoJPA jpaProducto;
     public AdaptadorRepositorioPedido(RepositorioPedidoJPA jpa,
-                                       RepositorioMesaJPA jpaMesa,
+                                       RepositorioCuentaJPA jpaCuenta,
                                        RepositorioUsuarioJPA jpaUsuario,
                                        RepositorioProductoJPA jpaProducto){
         this.jpa=jpa;
-        this.jpaMesa=jpaMesa;
+        this.jpaCuenta=jpaCuenta;
         this.jpaUsuario=jpaUsuario;
         this.jpaProducto=jpaProducto;
     }
@@ -56,39 +56,24 @@ public class AdaptadorRepositorioPedido implements RepositorioPedido{
         jpa.deleteById(pedido.getId());
     }
     @Override
-    public List<Pedido> listarPorMesa(Mesa mesa){
-        EntidadMesa em=jpaMesa.findById(mesa.getId())
-                .orElseThrow(()->new IllegalStateException("Mesa no encontrada"));
-        return jpa.findByMesa(em).stream().map(PedidoMapper::aDominio).toList();
+    public List<Pedido> listarPorCuenta(Cuenta cuenta){
+        EntidadCuenta ec = jpaCuenta.findById(cuenta.getId())
+                .orElseThrow(()->new IllegalStateException("Cuenta no encontrada"));
+        return jpa.findByCuenta(ec).stream().map(PedidoMapper::aDominio).toList();
     }
     @Override
     public List<Pedido> listarPorEstado(EstadoPedido estado){
         return jpa.findByEstado(estado).stream().map(PedidoMapper::aDominio).toList();
     }
-    @Override
-    public List<Pedido> listarActivosPorMesa(Mesa mesa){
-        EntidadMesa em=jpaMesa.findById(mesa.getId())
-                .orElseThrow(()->new IllegalStateException("Mesa no encontrada"));
-        List<EstadoPedido> finalizados=List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO);
-        return jpa.findByMesaAndEstadoNotIn(em, finalizados).stream()
-                .map(PedidoMapper::aDominio).toList();
-    }
-    @Override
-    public List<Pedido> listarPorMesaYEstado(Mesa mesa, EstadoPedido estado){
-        EntidadMesa em=jpaMesa.findById(mesa.getId())
-                .orElseThrow(()->new IllegalStateException("Mesa no encontrada"));
-        return jpa.findByMesaAndEstado(em, estado).stream()
-                .map(PedidoMapper::aDominio).toList();
-    }
     private EntidadPedido construirEntidad(Pedido pedido){
-        EntidadMesa mesaManaged=jpaMesa.findById(pedido.getMesa().getId())
-                .orElseThrow(()->new IllegalStateException("Mesa no encontrada en BD"));
+        EntidadCuenta cuentaManaged=jpaCuenta.findById(pedido.getCuenta().getId())
+                .orElseThrow(()->new IllegalStateException("Cuenta no encontrada en BD"));
         EntidadUsuario meseroManaged=jpaUsuario.findById(pedido.getMesero().getId())
                 .orElseThrow(()->new IllegalStateException("Mesero no encontrado en BD"));
         List<EntidadProducto> productosManaged=pedido.getItems().stream()
                 .map(item->jpaProducto.findById(item.getProducto().getId())
                         .orElseThrow(()->new IllegalStateException("Producto no encontrado en BD")))
                 .toList();
-        return PedidoMapper.aEntidad(pedido, mesaManaged, meseroManaged, productosManaged);
+        return PedidoMapper.aEntidad(pedido, cuentaManaged, meseroManaged, productosManaged);
     }
 }

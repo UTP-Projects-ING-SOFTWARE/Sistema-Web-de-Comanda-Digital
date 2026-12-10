@@ -1,19 +1,16 @@
 import { httpClient } from '../services/httpClient.js';
+import { pedidoService } from '../services/pedidoService.js';
 import { icons, texto, soles, hora, setTitle, getContent, showToast, showModal, closeModal, badgeEstado } from '../ui.js';
 
 let vistaActual = '';
-let comanda = null;
+let cuentaActual = null;
+let pedidoActual = null;
 let categoriaComanda = 'COCINA';
 let productosComanda = [];
-
-export function getVistaMesero() {
-  return vistaActual;
-}
+let esPedidoNuevo = false;
 
 export function recargarVistaMesero() {
   if (vistaActual === 'mesas') loadMeseroMesasView();
-  if (vistaActual === 'pedidos') loadPedidosAbiertosView();
-  if (vistaActual === 'cobro') loadCobroView();
 }
 
 async function obtenerTodasLasMesas() {
@@ -22,28 +19,16 @@ async function obtenerTodasLasMesas() {
   return { libres, ocupadas };
 }
 
-async function obtenerPedidosActivos() {
-  const mesas = await obtenerTodasLasMesas();
-  const todas = mesas.ocupadas.concat(mesas.libres);
-  const pedidos = [];
-  for (const mesa of todas) {
-    const lista = await httpClient.get(`/api/mesero/pedidos?mesaId=${mesa.id}`);
-    for (const p of lista) pedidos.push(p);
-  }
-  pedidos.sort((a, b) => a.id - b.id);
-  return pedidos;
-}
-
 function tarjetaMesa(m) {
   const libre = m.estado === 'LIBRE';
   return `
-    <div class="mesa-card ${libre ? 'libre' : 'ocupada'} mesa-clickable" onclick="${libre ? 'abrirComanda' : 'verMesa'}(${m.id}, '${texto(m.numero)}')">
+    <div class="mesa-card ${libre ? 'libre' : 'ocupada'} mesa-clickable" onclick="${libre ? 'ocuparMesa' : 'verMesa'}(${m.id}, '${texto(m.numero)}')">
       <div class="mesa-info">
         <div class="mesa-numero">${texto(m.numero)}</div>
         <div class="mesa-zona">${texto(m.zonaNombre)}</div>
         <div class="mesa-estado">${libre ? 'LIBRE' : 'OCUPADA'}</div>
       </div>
-      <div class="mesa-hint">${libre ? 'Tomar pedido' : 'Ver pedidos'}</div>
+      <div class="mesa-hint">${libre ? 'Abrir Cuenta' : 'Ver Cuentas'}</div>
     </div>
   `;
 }
@@ -65,7 +50,7 @@ export async function loadMeseroMesasView() {
       <div class="map-header-container">
         <div class="map-title-group">
           <h1>Salón</h1>
-          <p>Toca una mesa libre para tomar un pedido o una ocupada para ver su consumo.</p>
+          <p>Toca una mesa libre para abrir una cuenta o una ocupada para gestionarla.</p>
         </div>
       </div>
       <div class="category-section">
@@ -83,6 +68,16 @@ export async function loadMeseroMesasView() {
   }
 }
 
+window.ocuparMesa = async function(mesaId) {
+  try {
+    await pedidoService.abrirCuenta(mesaId);
+    loadMeseroMesasView();
+    showToast('Cuenta abierta correctamente', 'success');
+  } catch (error) {
+    showToast('Error al abrir cuenta: ' + error.message, 'error');
+  }
+};
+
 function abrirModalGrande(titulo, cuerpo, botones) {
   const modalRoot = document.getElementById('modal-root');
   modalRoot.innerHTML = `
@@ -96,167 +91,355 @@ function abrirModalGrande(titulo, cuerpo, botones) {
   `;
 }
 
-window.abrirComanda = async function (mesaId, numeroMesa) {
+window.verMesa = async function (mesaId, numeroMesa) {
   try {
-    comanda = await httpClient.post('/api/mesero/pedidos', { mesaId });
+    const cuentas = await pedidoService.listarCuentasPorMesa(mesaId);
+    let contenido = '<div class="cuentas-grid">';
+    let totalMesa = 0;
+    let cuentasValidas = cuentas.filter(c => c.estado === 'ABIERTA');
+
+    if (cuentasValidas.length === 0) {
+      contenido += '<p class="empty-state">La mesa no tiene cuentas activas.</p>';
+    } else {
+      for (let i = 0; i < cuentasValidas.length; i++) {
+        const c = cuentasValidas[i];
+        totalMesa += Number(c.total);
+        contenido += `
+          <div class="cuenta-card" onclick="verCuenta(${c.id}, ${mesaId}, '${numeroMesa}')">
+            <div class="cuenta-header">
+              <div>
+                <h4>Cuenta ${i + 1}</h4>
+                <span class="cuenta-hora">${hora(c.fechaApertura)}</span>
+              </div>
+              ${badgeEstado(c.estado)}
+            </div>
+            <div class="cuenta-footer">
+              <div class="cuenta-total">${soles(c.total)}</div>
+              <span class="cuenta-hint">Toca para ver/editar</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+    contenido += '</div>';
+
+    let botonesFooter = `<button class="btn-modal cancel" onclick="closeModal()">Cerrar</button>`;
+    if (cuentasValidas.length > 0) {
+      botonesFooter += `<button class="btn-modal confirm" onclick="cobrarMesaCompleta(${mesaId}, '${numeroMesa}', ${totalMesa}, ${cuentasValidas.length})">Cobrar Todo (${soles(totalMesa)})</button>`;
+    } else {
+      botonesFooter += `<button class="btn-modal danger" onclick="liberarMesa(${mesaId})">Liberar Mesa</button>`;
+    }
+    botonesFooter += `<button class="btn-modal primary" onclick="abrirNuevaCuenta(${mesaId}, '${numeroMesa}')">+ Nueva Cuenta</button>`;
+
+    abrirModalGrande(`Mesa ${texto(numeroMesa)}`, contenido, botonesFooter);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+window.abrirNuevaCuenta = async function(mesaId, numeroMesa) {
+  try {
+    await pedidoService.abrirCuenta(mesaId);
+    showToast('Nueva cuenta abierta', 'success');
+    verMesa(mesaId, numeroMesa);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+window.verCuenta = async function(cuentaId, mesaId, numeroMesa) {
+  try {
+    const cuentas = await pedidoService.listarCuentasPorMesa(mesaId);
+    cuentaActual = cuentas.find(c => c.id === cuentaId);
+    if (!cuentaActual) throw new Error("Cuenta no encontrada");
+
+    const pedidos = await pedidoService.listarPedidosPorCuenta(cuentaId);
+    renderCuenta(cuentaId, mesaId, numeroMesa, pedidos);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+async function renderCuenta(cuentaId, mesaId, numeroMesa, pedidos) {
+  const pedidosActivos = pedidos.filter(p => p.estado !== 'CANCELADO');
+  let totalCuenta = 0;
+  let pedidosHTML = '';
+
+  if (pedidosActivos.length === 0) {
+    pedidosHTML = '<p class="empty-state">Esta cuenta no tiene pedidos activos.</p>';
+  } else {
+    for (let i = 0; i < pedidosActivos.length; i++) {
+      const p = pedidosActivos[i];
+      totalCuenta += Number(p.total);
+      let itemsHTML = '';
+      for (const item of p.items) {
+        itemsHTML += `
+          <div class="pedido-item-row">
+            <div>
+              <span class="pedido-item-qty">${item.cantidad}x</span>
+              <span>${texto(item.nombreProducto)}</span>
+            </div>
+            <div class="pedido-item-subtotal">${soles(item.subtotal)}</div>
+          </div>
+        `;
+      }
+
+      let botones = '';
+      if (p.estado === 'CREADO' || p.estado === 'ENVIADO') {
+        botones = `
+          <button class="btn-order-action warning" onclick="editarPedido(${p.id}, ${cuentaId}, ${mesaId}, '${numeroMesa}')">${icons.edit} Editar</button>
+          <button class="btn-order-action danger" onclick="cancelarPedido(${p.id}, ${cuentaId}, ${mesaId}, '${numeroMesa}')">${icons.delete} Cancelar</button>
+        `;
+      } else if (p.estado === 'EN_PREPARACION') {
+        botones = `<span class="badge-preparacion">En preparación...</span>`;
+      } else if (p.estado === 'LISTO') {
+        botones = `<button class="btn-order-action success" onclick="entregarPedido(${p.id}, ${cuentaId}, ${mesaId}, '${numeroMesa}')">${icons.check} Entregar</button>`;
+      } else if (p.estado === 'ENTREGADO') {
+        botones = `<span class="badge-preparacion" style="color:var(--success);">Listo para cobrar</span>`;
+      }
+
+      pedidosHTML += `
+        <div class="pedido-card">
+          <div class="pedido-card-header">
+            <div>
+              <h4 class="pedido-card-title">Pedido #${p.id} ${badgeEstado(p.estado)}</h4>
+              <span class="pedido-card-time">${hora(p.fechaCreacion)}</span>
+            </div>
+          </div>
+          <div class="pedido-card-body">
+            ${itemsHTML}
+          </div>
+          <div class="pedido-card-footer">
+            <div class="pedido-card-total">Total: ${soles(p.total)}</div>
+            <div class="pedido-card-actions">
+              ${botones}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  let contenido = `
+    <div class="account-summary">
+      <div class="account-summary-label">Total de la Cuenta</div>
+      <div class="account-summary-total">${soles(totalCuenta)}</div>
+    </div>
+    ${pedidosHTML}
+  `;
+
+  let botonesFooter = `<button class="btn-modal cancel" onclick="verMesa(${mesaId}, '${numeroMesa}')">Volver a Cuentas</button>`;
+  
+  // Solo permitir cobrar si hay pedidos activos y TODOS están ENTREGADOS
+  const todosEntregados = pedidosActivos.length > 0 && pedidosActivos.every(p => p.estado === 'ENTREGADO');
+  if (todosEntregados) {
+    botonesFooter += `<button class="btn-modal confirm" onclick="cobrarCuentaIndividual(${cuentaId}, ${mesaId}, '${numeroMesa}', ${totalCuenta})">Cobrar Cuenta (${soles(totalCuenta)})</button>`;
+  } else {
+    botonesFooter += `<button class="btn-modal primary" onclick="nuevoPedidoEnCuenta(${cuentaId}, ${mesaId}, '${numeroMesa}')">+ Nuevo Pedido</button>`;
+  }
+
+  abrirModalGrande(`Cuenta #${cuentaId} · Mesa ${texto(numeroMesa)}`, contenido, botonesFooter);
+}
+
+window.cobrarCuentaIndividual = function(cuentaId, mesaId, numeroMesa, total) {
+  showModal('Cobrar Cuenta', `
+    <p style="color: var(--text-muted); margin-bottom: 0.5rem;">Mesa ${texto(numeroMesa)} · Cuenta #${cuentaId}</p>
+    <div class="cobro-total">${soles(total)}</div>
+    <div class="pago-opciones">
+      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="EFECTIVO" checked> Efectivo</label>
+      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="TARJETA"> Tarjeta</label>
+    </div>
+  `, 'Registrar Pago', async () => {
+    const tipo = document.querySelector('input[name="tipo-pago"]:checked').value;
+    try {
+      await pedidoService.pagarCuenta(cuentaId, tipo);
+      showToast(`Cuenta cobrada exitosamente`, 'success');
+      closeModal();
+      loadMeseroMesasView();
+    } catch (error) {
+      showToast(error.message, 'error');
+    }
+  });
+};
+
+window.nuevoPedidoEnCuenta = async function(cuentaId, mesaId, numeroMesa) {
+  try {
+    pedidoActual = await pedidoService.crearPedido(cuentaId);
+    esPedidoNuevo = true;
     categoriaComanda = 'COCINA';
     await cargarProductosComanda();
-    renderComanda();
+    renderComanda(mesaId, numeroMesa);
   } catch (error) {
-    showToast('No se pudo iniciar el pedido: ' + error.message, 'error');
+    showToast(error.message, 'error');
   }
+};
+
+window.editarPedido = async function(pedidoId, cuentaId, mesaId, numeroMesa) {
+  try {
+    pedidoActual = await pedidoService.obtener(pedidoId);
+    esPedidoNuevo = false;
+    categoriaComanda = 'COCINA';
+    await cargarProductosComanda();
+    renderComanda(mesaId, numeroMesa);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+window.cancelarPedido = function(pedidoId, cuentaId, mesaId, numeroMesa) {
+  showModal('Cancelar Pedido', `
+    <p style="color: var(--text-main); text-align: center;">¿Cancelar el <strong>Pedido #${pedidoId}</strong>?</p>
+    <p style="color: var(--danger); font-size: 0.85rem; text-align: center; margin-top: 0.5rem;">Los productos agregados se perderán.</p>
+  `, 'Sí, Cancelar', async () => {
+    try {
+      await pedidoService.cancelar(pedidoId);
+      showToast(`Pedido #${pedidoId} cancelado`, 'success');
+      verCuenta(cuentaId, mesaId, numeroMesa);
+    } catch (error) { showToast(error.message, 'error'); }
+  }, true);
 };
 
 async function cargarProductosComanda() {
   const lista = await httpClient.get(`/api/mesero/productos?categoria=${categoriaComanda}`);
-  productosComanda = [];
-  for (const p of lista) {
-    if (p.disponible) productosComanda.push(p);
-  }
+  productosComanda = lista.filter(p => p.disponible);
 }
 
-function renderComanda() {
+function renderComanda(mesaId, numeroMesa) {
+  const bloqueada = pedidoActual.estado === 'EN_PREPARACION' || pedidoActual.estado === 'LISTO' || pedidoActual.estado === 'ENTREGADO';
+
   let productosHTML = '';
   for (const p of productosComanda) {
     productosHTML += `
-      <div class="producto-item" onclick="agregarAComanda(${p.id})">
+      <div class="producto-item ${bloqueada ? 'disabled' : ''}" onclick="${bloqueada ? '' : `agregarItemComanda(${p.id}, ${mesaId}, '${numeroMesa}')`}">
         <span>${texto(p.nombre)}</span>
-        <span class="producto-precio">${soles(p.precio)} ${icons.add}</span>
+        <span class="producto-precio">${soles(p.precio)} ${bloqueada ? '' : icons.add}</span>
       </div>
     `;
   }
   if (!productosHTML) productosHTML = '<p class="empty-state">No hay productos disponibles.</p>';
 
   let carritoHTML = '';
-  for (const item of comanda.items) {
+  for (const item of pedidoActual.items) {
     carritoHTML += `
       <div class="carrito-item">
         <div>
           <strong>${item.cantidad} x</strong> ${texto(item.nombreProducto)}
           <div class="carrito-sub">${soles(item.subtotal)}</div>
         </div>
-        <button class="btn-icon-small delete" title="Quitar" onclick="quitarDeComanda(${item.productoId})">${icons.delete}</button>
+        ${bloqueada ? '' : `<button class="btn-icon-small delete" title="Quitar" onclick="quitarItemComanda(${item.productoId}, ${mesaId}, '${numeroMesa}')">${icons.delete}</button>`}
       </div>
     `;
   }
   if (!carritoHTML) carritoHTML = '<p class="empty-state">Agrega productos de la carta.</p>';
 
-  abrirModalGrande(`Nueva Comanda · Mesa ${texto(comanda.numeroMesa)}`, `
+  let avisoPreparacion = bloqueada ? `<div class="badge-preparacion" style="margin-bottom:1rem;">⚠️ Este pedido ya está en preparación. No se puede editar.</div>` : '';
+
+  let botonesFooter = '';
+  if (bloqueada) {
+    botonesFooter = `<button class="btn-modal cancel" onclick="verCuenta(${pedidoActual.cuentaId}, ${mesaId}, '${numeroMesa}')">Volver a la Cuenta</button>`;
+  } else {
+    botonesFooter = `
+      <button class="btn-modal cancel" onclick="cancelarEdicionPedido(${pedidoActual.id}, ${pedidoActual.cuentaId}, ${mesaId}, '${numeroMesa}')">Volver a la Cuenta</button>
+      <button class="btn-modal confirm" onclick="enviarComanda(${pedidoActual.id}, ${pedidoActual.cuentaId}, ${mesaId}, '${numeroMesa}')">Guardar y Enviar</button>
+    `;
+  }
+
+  abrirModalGrande(`Pedido #${pedidoActual.id} · Mesa ${texto(numeroMesa)}`, `
+    ${avisoPreparacion}
     <div class="comanda-layout">
       <div class="comanda-carta">
         <div class="tabs">
-          <button class="tab ${categoriaComanda === 'COCINA' ? 'active' : ''}" onclick="cambiarCategoriaComanda('COCINA')">${icons.fire} Cocina</button>
-          <button class="tab ${categoriaComanda === 'BARRA' ? 'active' : ''}" onclick="cambiarCategoriaComanda('BARRA')">${icons.glass} Barra</button>
+          <button class="tab ${categoriaComanda === 'COCINA' ? 'active' : ''}" onclick="cambiarCategoriaComanda('COCINA', ${mesaId}, '${numeroMesa}')">${icons.fire} Cocina</button>
+          <button class="tab ${categoriaComanda === 'BARRA' ? 'active' : ''}" onclick="cambiarCategoriaComanda('BARRA', ${mesaId}, '${numeroMesa}')">${icons.glass} Barra</button>
         </div>
         <div class="producto-lista">${productosHTML}</div>
       </div>
       <div class="comanda-carrito">
-        <h4>Pedido #${comanda.id}</h4>
+        <h4>Resumen del Pedido</h4>
         <div class="carrito-lista">${carritoHTML}</div>
-        <div class="carrito-total"><span>Total</span><span>${soles(comanda.total)}</span></div>
+        <div class="carrito-total"><span>Total</span><span>${soles(pedidoActual.total)}</span></div>
       </div>
     </div>
-  `, `
-    <button class="btn-modal cancel" onclick="descartarComanda()">Descartar</button>
-    <button class="btn-modal confirm" onclick="enviarComanda()">Enviar a preparación</button>
-  `);
+  `, botonesFooter);
 }
 
-window.cambiarCategoriaComanda = async function (categoria) {
+window.cancelarEdicionPedido = async function(pedidoId, cuentaId, mesaId, numeroMesa) {
+  if (esPedidoNuevo && pedidoActual.items.length === 0) {
+    try {
+      await pedidoService.cancelar(pedidoId);
+      showToast('Pedido vacío descartado.', 'info');
+    } catch (e) {}
+  }
+  verCuenta(cuentaId, mesaId, numeroMesa);
+};
+
+window.cambiarCategoriaComanda = async function (categoria, mesaId, numeroMesa) {
   categoriaComanda = categoria;
   try {
     await cargarProductosComanda();
-    renderComanda();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+    renderComanda(mesaId, numeroMesa);
+  } catch (error) { showToast(error.message, 'error'); }
 };
 
-window.agregarAComanda = async function (productoId) {
+window.agregarItemComanda = async function (productoId, mesaId, numeroMesa) {
   try {
-    comanda = await httpClient.post(`/api/mesero/pedidos/${comanda.id}/items`, { productoId, cantidad: 1 });
-    renderComanda();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+    pedidoActual = await pedidoService.agregarItem(pedidoActual.id, productoId, 1);
+    renderComanda(mesaId, numeroMesa);
+  } catch (error) { showToast(error.message, 'error'); }
 };
 
-window.quitarDeComanda = async function (productoId) {
+window.quitarItemComanda = async function (productoId, mesaId, numeroMesa) {
   try {
-    comanda = await httpClient.delete(`/api/mesero/pedidos/${comanda.id}/items/${productoId}`);
-    renderComanda();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+    pedidoActual = await pedidoService.eliminarItem(pedidoActual.id, productoId);
+    renderComanda(mesaId, numeroMesa);
+  } catch (error) { showToast(error.message, 'error'); }
 };
 
-window.descartarComanda = async function () {
+window.enviarComanda = async function (pedidoId, cuentaId, mesaId, numeroMesa) {
   try {
-    await httpClient.post(`/api/mesero/pedidos/${comanda.id}/cancelar`);
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
-  comanda = null;
-  closeModal();
-  recargarVistaMesero();
-};
-
-window.enviarComanda = async function () {
-  if (comanda.items.length === 0) return showToast('Agrega al menos un producto.', 'error');
-  try {
-    await httpClient.post(`/api/mesero/pedidos/${comanda.id}/enviar`);
-    showToast(`Pedido #${comanda.id} enviado a preparación`, 'success');
-    comanda = null;
-    closeModal();
-    recargarVistaMesero();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
-};
-
-function botonesPedido(p) {
-  let html = '';
-  if (p.estado === 'LISTO') html += `<button class="btn-control edit" onclick="entregarPedido(${p.id})">Entregar</button>`;
-  if (p.estado === 'ENTREGADO') html += `<button class="btn-control edit" onclick="cobrarPedido(${p.id})">${icons.cash} Cobrar</button>`;
-  if (p.estado !== 'ENTREGADO') html += `<button class="btn-control delete" onclick="cancelarPedido(${p.id})">Cancelar</button>`;
-  return html;
-}
-
-function resumenItems(p) {
-  const partes = [];
-  for (const item of p.items) partes.push(item.cantidad + ' x ' + texto(item.nombreProducto));
-  return partes.join(', ');
-}
-
-window.verMesa = async function (mesaId, numeroMesa) {
-  try {
-    const pedidos = await httpClient.get(`/api/mesero/pedidos?mesaId=${mesaId}`);
-    let lista = '';
-    for (const p of pedidos) {
-      lista += `
-        <div class="pedido-fila">
-          <div>
-            <strong>Pedido #${p.id}</strong> ${badgeEstado(p.estado)}
-            <div class="carrito-sub">${resumenItems(p)}</div>
-          </div>
-          <div class="pedido-fila-der">
-            <span>${soles(p.total)}</span>
-            <div class="table-actions">${botonesPedido(p)}</div>
-          </div>
-        </div>
-      `;
+    if (pedidoActual.items.length === 0) {
+      await pedidoService.cancelar(pedidoId);
+      showToast('Pedido vacío descartado.', 'info');
+      verCuenta(cuentaId, mesaId, numeroMesa);
+      return;
     }
-    if (!lista) lista = '<p class="empty-state">La mesa no tiene pedidos activos.</p>';
-    let liberar = '';
-    if (pedidos.length === 0) liberar = `<button class="btn-modal danger" onclick="liberarMesa(${mesaId})">Liberar mesa</button>`;
-    abrirModalGrande(`Mesa ${texto(numeroMesa)}`, lista, `
-      <button class="btn-modal cancel" onclick="closeModal()">Cerrar</button>
-      ${liberar}
-      <button class="btn-modal confirm" onclick="abrirComanda(${mesaId}, '${texto(numeroMesa)}')">Nuevo pedido</button>
-    `);
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+    await pedidoService.enviar(pedidoId);
+    showToast(`Pedido #${pedidoId} enviado a preparación`, 'success');
+    verCuenta(cuentaId, mesaId, numeroMesa);
+  } catch (error) { showToast(error.message, 'error'); }
+};
+
+window.entregarPedido = async function(pedidoId, cuentaId, mesaId, numeroMesa) {
+  try {
+    await pedidoService.entregar(pedidoId);
+    showToast(`Pedido #${pedidoId} entregado`, 'success');
+    verCuenta(cuentaId, mesaId, numeroMesa);
+  } catch (error) { showToast(error.message, 'error'); }
+};
+
+window.cobrarMesaCompleta = async function(mesaId, numeroMesa, total, cantidadCuentas) {
+  showModal('Cobrar Mesa Completa', `
+    <p style="color: var(--text-muted); margin-bottom: 0.5rem;">Mesa ${texto(numeroMesa)} · ${cantidadCuentas} cuentas</p>
+    <div class="cobro-total">${soles(total)}</div>
+    <div class="pago-opciones">
+      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="EFECTIVO" checked> Efectivo</label>
+      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="TARJETA"> Tarjeta</label>
+    </div>
+  `, 'Registrar Pago Total', async () => {
+    const tipo = document.querySelector('input[name="tipo-pago"]:checked').value;
+    try {
+      const cuentas = await pedidoService.listarCuentasPorMesa(mesaId);
+      const cuentasAbiertas = cuentas.filter(c => c.estado === 'ABIERTA');
+      for (const c of cuentasAbiertas) {
+        await pedidoService.pagarCuenta(c.id, tipo);
+      }
+      showToast(`Mesa ${numeroMesa} cobrada y liberada completamente`, 'success');
+      closeModal();
+      loadMeseroMesasView();
+    } catch (error) {
+      showToast('Error al cobrar mesa: ' + error.message, 'error');
+    }
+  });
 };
 
 window.liberarMesa = async function (mesaId) {
@@ -265,143 +448,5 @@ window.liberarMesa = async function (mesaId) {
     closeModal();
     showToast('Mesa liberada', 'success');
     recargarVistaMesero();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+  } catch (error) { showToast(error.message, 'error'); }
 };
-
-window.entregarPedido = async function (pedidoId) {
-  try {
-    await httpClient.post(`/api/mesero/pedidos/${pedidoId}/entregar`);
-    closeModal();
-    showToast(`Pedido #${pedidoId} entregado`, 'success');
-    recargarVistaMesero();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
-};
-
-window.cancelarPedido = function (pedidoId) {
-  showModal('Cancelar Pedido', `
-    <p style="color: var(--text-main); text-align: center;">¿Cancelar el <strong>Pedido #${pedidoId}</strong>?</p>
-  `, 'Sí, Cancelar', async () => {
-    try {
-      await httpClient.post(`/api/mesero/pedidos/${pedidoId}/cancelar`);
-      closeModal();
-      showToast(`Pedido #${pedidoId} cancelado`, 'success');
-      recargarVistaMesero();
-    } catch (error) {
-      showToast(error.message, 'error');
-    }
-  }, true);
-};
-
-window.cobrarPedido = async function (pedidoId) {
-  let pedido = null;
-  try {
-    pedido = await httpClient.get(`/api/mesero/pedidos/${pedidoId}`);
-  } catch (error) {
-    return showToast(error.message, 'error');
-  }
-  showModal(`Cobrar Pedido #${pedidoId}`, `
-    <p style="color: var(--text-muted); margin-bottom: 0.5rem;">Mesa ${texto(pedido.numeroMesa)}</p>
-    <div class="cobro-total">${soles(pedido.total)}</div>
-    <div class="pago-opciones">
-      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="EFECTIVO" checked> Efectivo</label>
-      <label class="pago-opcion"><input type="radio" name="tipo-pago" value="TARJETA"> Tarjeta</label>
-    </div>
-  `, 'Registrar Pago', async () => {
-    const tipo = document.querySelector('input[name="tipo-pago"]:checked').value;
-    try {
-      await httpClient.post(`/api/mesero/pedidos/${pedidoId}/pagar`, { tipo });
-      closeModal();
-      showToast(`Pago registrado: ${soles(pedido.total)}`, 'success');
-      const pendientes = await httpClient.get(`/api/mesero/pedidos?mesaId=${pedido.mesaId}`);
-      if (pendientes.length === 0) {
-        await httpClient.post(`/api/mesero/mesas/${pedido.mesaId}/liberar`);
-        showToast(`Mesa ${pedido.numeroMesa} liberada`, 'success');
-      }
-      recargarVistaMesero();
-    } catch (error) {
-      showToast(error.message, 'error');
-    }
-  });
-};
-
-function tablaPedidos(pedidos, vacio) {
-  let filas = '';
-  for (const p of pedidos) {
-    filas += `
-      <tr>
-        <td>#${p.id}</td>
-        <td>Mesa ${texto(p.numeroMesa)}</td>
-        <td class="celda-items">${resumenItems(p)}</td>
-        <td>${hora(p.fechaCreacion)}</td>
-        <td>${soles(p.total)}</td>
-        <td>${badgeEstado(p.estado)}</td>
-        <td><div class="table-actions">${botonesPedido(p)}</div></td>
-      </tr>
-    `;
-  }
-  if (!filas) filas = `<tr><td colspan="7" style="text-align:center; color: var(--text-muted)">${vacio}</td></tr>`;
-  return `
-    <table class="data-table">
-      <thead><tr><th>N°</th><th>Mesa</th><th>Detalle</th><th>Hora</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
-      <tbody>${filas}</tbody>
-    </table>
-  `;
-}
-
-export async function loadPedidosAbiertosView() {
-  vistaActual = 'pedidos';
-  setTitle('Mis Pedidos Abiertos');
-  const content = getContent();
-  content.innerHTML = '<p style="color: var(--text-muted)">Cargando pedidos...</p>';
-  try {
-    const pedidos = await obtenerPedidosActivos();
-    let listos = 0;
-    for (const p of pedidos) {
-      if (p.estado === 'LISTO') listos++;
-    }
-    content.innerHTML = `
-      <div class="stats-grid">
-        <div class="stat-card"><div class="stat-label">Pedidos activos</div><div class="stat-value">${pedidos.length}</div></div>
-        <div class="stat-card"><div class="stat-label">Listos para entregar</div><div class="stat-value">${listos}</div></div>
-      </div>
-      <h2 class="section-title">Pedidos en curso</h2>
-      ${tablaPedidos(pedidos, 'No hay pedidos abiertos.')}
-    `;
-  } catch (error) {
-    showToast('Error al cargar pedidos: ' + error.message, 'error');
-    content.innerHTML = '<div class="empty-state" style="color: var(--danger)">Error de conexión.</div>';
-  }
-}
-
-export async function loadCobroView() {
-  vistaActual = 'cobro';
-  setTitle('Registrar Cobro');
-  const content = getContent();
-  content.innerHTML = '<p style="color: var(--text-muted)">Cargando pedidos por cobrar...</p>';
-  try {
-    const pedidos = await obtenerPedidosActivos();
-    const porCobrar = [];
-    let total = 0;
-    for (const p of pedidos) {
-      if (p.estado === 'ENTREGADO') {
-        porCobrar.push(p);
-        total += Number(p.total);
-      }
-    }
-    content.innerHTML = `
-      <div class="stats-grid">
-        <div class="stat-card"><div class="stat-label">Pedidos por cobrar</div><div class="stat-value">${porCobrar.length}</div></div>
-        <div class="stat-card"><div class="stat-label">Monto pendiente</div><div class="stat-value">${soles(total)}</div></div>
-      </div>
-      <h2 class="section-title">Pedidos entregados</h2>
-      ${tablaPedidos(porCobrar, 'No hay pedidos pendientes de cobro.')}
-    `;
-  } catch (error) {
-    showToast('Error al cargar cobros: ' + error.message, 'error');
-    content.innerHTML = '<div class="empty-state" style="color: var(--danger)">Error de conexión.</div>';
-  }
-}

@@ -1,20 +1,8 @@
 package presentacion.api;
 import aplicacion.casosdeuso.GestionZonas;
 import boot.RestobarApp;
-import dominio.modelo.CategoriaProducto;
-import dominio.modelo.EstadoPedido;
-import dominio.modelo.ItemPedido;
-import dominio.modelo.Mesa;
-import dominio.modelo.Mesero;
-import dominio.modelo.Monto;
-import dominio.modelo.Pedido;
-import dominio.modelo.Producto;
-import dominio.modelo.Zona;
-import dominio.puerto.repositorio.RepositorioMesa;
-import dominio.puerto.repositorio.RepositorioPedido;
-import dominio.puerto.repositorio.RepositorioProducto;
-import dominio.puerto.repositorio.RepositorioUsuario;
-import dominio.puerto.repositorio.RepositorioZona;
+import dominio.modelo.*;
+import dominio.puerto.repositorio.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +33,7 @@ class CocinaBarraControllerIT{
     @Autowired RepositorioUsuario repositorioUsuario;
     @Autowired RepositorioPedido repositorioPedido;
     @Autowired RepositorioZona repositorioZona;
+    @Autowired RepositorioCuenta repositorioCuenta;
     private Long pedidoId;
     @BeforeEach
     void seed(){
@@ -52,6 +41,8 @@ class CocinaBarraControllerIT{
         Zona zona = repositorioZona.buscarPorNombre("Salón Principal").get();
         Mesa mesa=new Mesa("M1", zona);
         repositorioMesa.agregar(mesa);
+        Cuenta cuenta = new Cuenta(mesa);
+        repositorioCuenta.agregar(cuenta);
         Mesero mesero=new Mesero("juan", "hashfake123456", "12345678", "Juan", "Pérez");
         repositorioUsuario.agregar(mesero);
         Producto ceviche=new Producto("Ceviche", Monto.de("25.50"), CategoriaProducto.COCINA);
@@ -61,8 +52,7 @@ class CocinaBarraControllerIT{
         ItemPedido i1=new ItemPedido(ceviche, 1);
         ItemPedido i2=new ItemPedido(pisco, 2);
         Monto total=i1.getSubtotal().sumar(i2.getSubtotal());
-        Pedido pedido=Pedido.reconstruir(mesa, mesero, List.of(i1, i2),
-                total, EstadoPedido.ENVIADO, LocalDateTime.now(), null);
+        Pedido pedido=Pedido.reconstruir(cuenta, mesero, List.of(i1, i2), total, EstadoPedido.ENVIADO, LocalDateTime.now(), null);
         repositorioPedido.agregar(pedido);
         pedidoId=pedido.getId();
     }

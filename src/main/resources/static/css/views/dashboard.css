@@ -1,5 +1,5 @@
-.dashboard-layout { display: flex; min-height: 100vh; background-color: var(--bg-deep); }
-.sidebar { width: 280px; background-color: #1A1224; border-right: 1px solid var(--border-line); display: flex; flex-direction: column; padding: 2rem 1.5rem; }
+.dashboard-layout { display: flex; height: 100vh; overflow: hidden; background-color: var(--bg-deep); }
+.sidebar { width: 280px; height: 100vh; overflow-y: auto; background-color: #1A1224; border-right: 1px solid var(--border-line); display: flex; flex-direction: column; padding: 2rem 1.5rem; }
 .sidebar-logo { font-family: var(--font-serif); font-size: 1.8rem; color: var(--text-main); margin-bottom: 2rem; text-align: center; cursor: pointer; transition: var(--transition); }
 .sidebar-logo span { font-style: italic; color: var(--accent-primary); }
 .sidebar-logo:hover { transform: scale(1.05); color: var(--accent-light); }
@@ -22,7 +22,7 @@
 .sidebar-user p { font-size: 0.7rem; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 1rem; font-weight: 700; }
 .btn-logout { width: 100%; padding: 0.8rem; background: transparent; border: 1px solid var(--border-line); color: var(--text-main); border-radius: 2px; cursor: pointer; transition: var(--transition); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
 .btn-logout:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--text-main); }
-.main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.main-content { flex: 1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .topbar { height: 80px; display: flex; justify-content: space-between; align-items: center; padding: 0 3rem; border-bottom: 1px solid var(--border-line); background: rgba(19, 13, 28, 0.8); backdrop-filter: blur(10px); }
 .topbar-left h1 { font-family: var(--font-serif); font-size: 1.5rem; color: var(--text-main); margin-bottom: 0.2rem; }
 .topbar-left p { font-size: 0.8rem; color: var(--text-muted); letter-spacing: 1px; }
@@ -206,8 +206,8 @@
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes slideInRight { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
 .animate-fade { animation: fadeIn 0.6s ease-out forwards; }
-@media (max-width: 900px) { .content-area { padding: 2rem; } .topbar { padding: 0 2rem; } }
-@media (max-width: 600px) { .sidebar { display: none; } .topbar { flex-direction: column; height: auto; padding: 1rem; gap: 1rem; align-items: flex-start; } .content-area { padding: 1rem; } .stats-grid { grid-template-columns: 1fr; } .quick-actions { flex-direction: column; } .mesas-grid { grid-template-columns: 1fr; } .category-header { flex-wrap: wrap; } }
+@media (max-width: 900px) { .content-area { padding: 3rem; flex: 1; overflow-y: auto; position: relative; background-image: radial-gradient(circle at 50% 0%, rgba(194, 24, 91, 0.03) 0%, transparent 50%); } .topbar { padding: 0 2rem; } }
+@media (max-width: 600px) { .sidebar { width: 280px; height: 100vh; overflow-y: auto; background-color: #1A1224; border-right: 1px solid var(--border-line); display: flex; flex-direction: column; padding: 2rem 1.5rem; } .topbar { flex-direction: column; height: auto; padding: 1rem; gap: 1rem; align-items: flex-start; } .content-area { padding: 3rem; flex: 1; overflow-y: auto; position: relative; background-image: radial-gradient(circle at 50% 0%, rgba(194, 24, 91, 0.03) 0%, transparent 50%); } .stats-grid { grid-template-columns: 1fr; } .quick-actions { flex-direction: column; } .mesas-grid { grid-template-columns: 1fr; } .category-header { flex-wrap: wrap; } }
 
 /* =========================================
    TOOLTIPS GLOBALES (ADN del Sistema)

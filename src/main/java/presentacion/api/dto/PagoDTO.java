@@ -9,13 +9,13 @@ import java.time.LocalDateTime;
  */
 public record PagoDTO(
         Long id,
-        Long pedidoId,
+        Long cuentaId,
         BigDecimal monto,
         TipoPago tipo,
         LocalDateTime fecha
 ){
     public static PagoDTO desde(Pago pago){
-        return new PagoDTO(pago.getId(), pago.getPedido().getId(),
+        return new PagoDTO(pago.getId(), pago.getCuenta().getId(),
                 pago.getMonto().valor(), pago.getTipo(), pago.getFecha());
     }
 }
